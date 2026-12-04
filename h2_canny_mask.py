@@ -3,7 +3,6 @@ import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-
 def get_adaptive_canny_mask(gray_image: np.ndarray, sigma: float = 0.33):
     """
     1. LSB Ön-Maskeleme (pixel & 0xFE) ile en az anlamlı bitleri sıfırlar.
@@ -28,6 +27,23 @@ def get_adaptive_canny_mask(gray_image: np.ndarray, sigma: float = 0.33):
     edges = cv2.Canny(blurred, lower, upper)
     return edges, (lower, upper)
 
+def get_plain_canny_mask(gray_image: np.ndarray, thresholds):
+    """
+    Karşılaştırma amaçlı: LSB ön-maskeleme UYGULANMADAN, aynı eşiklerle Canny kenar haritası.
+    """
+    blurred = cv2.GaussianBlur(gray_image, (5, 5), 0)
+    return cv2.Canny(blurred, thresholds[0], thresholds[1])
+
+def edge_iou(edges_a: np.ndarray, edges_b: np.ndarray) -> float:
+    """
+    Yalnızca kenar pikselleri üzerinden eşleşme oranı (IoU, %).
+    Kenar olmayan (sıfır) pikseller hesaba katılmaz; böylece oran şişirilmez.
+    """
+    a, b = edges_a > 0, edges_b > 0
+    union = np.logical_or(a, b).sum()
+    if union == 0:
+        return 100.0
+    return np.logical_and(a, b).sum() / union * 100
 
 def verify_h2_consistency(image_path: str = "test_goruntu.png"):
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -57,8 +73,14 @@ def verify_h2_consistency(image_path: str = "test_goruntu.png"):
     # 3. LSB bitleri değişmiş stego-görüntüden tekrar kenar haritası çıkar
     edges_stego, _ = get_adaptive_canny_mask(simulated_stego)
 
-    # 4. İki kenar haritasının %100 özdeş olduğunu doğrula
-    match_ratio = np.mean(edges_original == edges_stego) * 100
+    # 4. Ön-maskeleme OLMADAN aynı karşılaştırma (problemin kanıtı)
+    plain_original = get_plain_canny_mask(gray, thresholds)
+    plain_stego = get_plain_canny_mask(simulated_stego, thresholds)
+
+    # 5. Eşleşme oranları
+    match_ratio = np.mean(edges_original == edges_stego) * 100   # tüm pikseller üzerinden
+    iou_masked = edge_iou(edges_original, edges_stego)           # yalnızca kenar pikselleri
+    iou_plain = edge_iou(plain_original, plain_stego)            # ön-maskeleme yok
     edge_pixel_count = int(np.sum(edges_original > 0))
     capacity_bpp = edge_pixel_count / (gray.shape[0] * gray.shape[1])
 
@@ -66,7 +88,9 @@ def verify_h2_consistency(image_path: str = "test_goruntu.png"):
     print(f"Uyarlanabilir Canny Eşikleri : Alt={thresholds[0]}, Üst={thresholds[1]}")
     print(f"Tespit Edilen Kenar Pikseli  : {edge_pixel_count} piksel")
     print(f"Teorik Maksimum Kapasite     : {capacity_bpp:.4f} bpp")
-    print(f"Kenar Haritası Eşleşme Oranı : %{match_ratio:.2f}")
+    print(f"Kenar Haritası Eşleşme Oranı : %{match_ratio:.2f} (tüm pikseller)")
+    print(f"Kenar IoU (ön-maskeleme VAR) : %{iou_masked:.2f}")
+    print(f"Kenar IoU (ön-maskeleme YOK) : %{iou_plain:.2f}")
     print("-" * 55)
 
     # Raporun 'Kanıtlar / Ekler' bölümü için yan yana görsel oluştur
@@ -80,13 +104,12 @@ def verify_h2_consistency(image_path: str = "test_goruntu.png"):
     axes[1].axis("off")
 
     axes[2].imshow(edges_stego, cmap="gray")
-    axes[2].set_title(f"3. LSB Değişimi Sonrası Maske\n(Eşleşme: %{match_ratio:.2f})")
+    axes[2].set_title(f"3. LSB Değişimi Sonrası Maske\n(Kenar IoU: %{iou_masked:.2f}; ön-maskelemesiz: %{iou_plain:.2f})")
     axes[2].axis("off")
 
     plt.tight_layout()
     plt.savefig(output_evidence_path, dpi=200)
     print(f"Kanıt görseli başarıyla kaydedildi:\n{output_evidence_path}")
-
 
 if __name__ == "__main__":
     verify_h2_consistency()
