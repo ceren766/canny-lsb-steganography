@@ -25,7 +25,7 @@ from metrics import psnr
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "sonuclar")
 PASSWORD = "YZM209-gizli-parola"
-IMAGES = ["lena", "baboon", "fruits"]
+IMAGES = ["lena", "baboon", "peppers"]
 
 
 def load(name):

@@ -17,8 +17,8 @@ hangi gömme yöntemini ne kadar yakalıyor? Doğruluk %50'ye ne kadar yakınsa 
   4. Değerlendirme: Kaynak görüntüye göre gruplanmış 5 katlı çapraz doğrulama (aynı fotoğrafın
      yamaları hem eğitimde hem testte bulunmaz).
 
-Veri: data/yamalar/ altındaki 256x256 gri yamalar (OpenCV örnek görüntüleri ve scikit-image
-veri setinden). Her yük oranında tüm yöntemler, önerilen yöntemin kapasitesinin yettiği aynı
+Veri: data/yamalar/ altındaki 255 adet 256x256 gri yama (58 kayıpsız görüntülük test setinden:
+USC-SIPI misc + Kodak). Her yük oranında tüm yöntemler, önerilen yöntemin kapasitesinin yettiği aynı
 yamalarda değerlendirilir (Canny-LSB yalnızca bunların içinden kendi kapasitesinin yettiklerinde).
 Çalıştırma: python h6_steganalysis.py  -> sonuclar/h6_steganaliz.csv, .png
 (İlk çalıştırmada ResNet50 ağırlıkları ~95 MB indirilir.)
