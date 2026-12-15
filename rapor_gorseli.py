@@ -1,5 +1,5 @@
 """
-Final raporundaki 'Kanıtlar / Ekler' görselini üretir (önce h6_steganalysis.py çalıştırılmalı).
+Final raporundaki 'Kanıtlar / Ekler' görselini üretir (önce h6_rs_analysis.py çalıştırılmalı).
 Çalıştırma: python rapor_gorseli.py -> sonuclar/rapor_kanit_gorseli.png
 """
 
@@ -29,7 +29,7 @@ def main():
     stego, _ = embed_message(cover, os.urandom(max_plaintext_bytes(cover, PASSWORD)), PASSWORD)
     diff = np.abs(cover.astype(int) - stego.astype(int))
 
-    with open(os.path.join(OUT, "h6_steganaliz.csv"), encoding="utf-8") as f:
+    with open(os.path.join(OUT, "h6_rs_analizi.csv"), encoding="utf-8") as f:
         rows = list(csv.reader(f))[1:]
     methods = ["Sıralı LSB", "Rastgele LSB", "Canny-LSB", "Önerilen"]
     payloads = sorted({float(r[0]) for r in rows})
@@ -45,13 +45,13 @@ def main():
         vals = []
         for p in payloads:
             r = [x for x in rows if float(x[0]) == p and x[1] == m][0]
-            vals.append(float(r[3].split(" ")[0]) if "±" in r[3] else np.nan)
+            vals.append(float(r[5]) if r[5] else np.nan)
         a2.bar(np.arange(len(payloads)) + (j - 1.5) * 0.2, vals, 0.2, label=m)
-    a2.axhline(50, ls="--", c="gray")
+    a2.axhline(0.5, ls="--", c="gray")
     a2.set_xticks(range(len(payloads)), [f"{p:.2f} bpp" for p in payloads])
-    a2.set_ylim(40, 85); a2.grid(axis="y", alpha=.3)
-    a2.set_ylabel("Tespit doğruluğu (%)")
-    a2.set_title("3. LBP+SVM steganaliz doğruluğu (düşük = zor tespit)")
+    a2.set_ylim(0.4, 0.95); a2.grid(axis="y", alpha=.3)
+    a2.set_ylabel("RS analizi AUC (0,5 = tespit edilemez)")
+    a2.set_title("3. RS steganalizi, 58 kayıpsız görüntü (düşük = zor tespit)")
     a2.legend(ncol=2, fontsize=8, loc="upper left")
     plt.tight_layout()
     plt.savefig(os.path.join(OUT, "rapor_kanit_gorseli.png"), dpi=200, bbox_inches="tight")
