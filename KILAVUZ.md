@@ -1,4 +1,4 @@
-# Güvenli Steganografi Sistemi – Kullanım ve Anlama Kılavuzu
+# Uzamsal ve Frekans Alanında Görüntü Steganografisi – Kullanım ve Anlama Kılavuzu
 
 - **Proje:** Uyarlanabilir Canny Kenar Tespiti, LSB Ön-Maskeleme ve AES-256 Şifreleme Tabanlı Güvenli Steganografi Sistemi
 - **Ders:** YZM209 – Sayısal Görüntü İşleme (2026-2027 Güz), Samsun Üniversitesi Yazılım Mühendisliği
@@ -11,57 +11,70 @@ Bu kılavuz, projeyi hiç bilmeyen birinin sistemi anlaması, çalıştırması 
 
 ## 1. Proje ne yapıyor?
 
-**Steganografi**, bir mesajı başka bir verinin içine, varlığı fark edilmeyecek şekilde gizleme sanatıdır. Şifreleme mesajı okunamaz yapar; steganografi ise mesajın *var olduğunu* gizler. Bu proje ikisini birlikte kullanır:
+**Steganografi**, bir mesajı bir görüntünün içine, görüntüye bakan kişinin fark edemeyeceği şekilde gizlemektir. Bu projenin asıl sorusu bir görüntü işleme sorusudur:
 
-1. Mesaj önce **AES-256** ile şifrelenir. Görüntüden çıkarılsa bile parola olmadan okunamaz.
-2. Şifreli bitler, gri tonlamalı bir fotoğrafın **kenar bölgelerindeki piksellerin en düşük anlamlı bitlerine (LSB)** yazılır.
+> Bir mesajı görüntünün **uzamsal alanında** (piksel değerleri) mi, yoksa **frekans alanında** (DCT / dalgacık katsayıları) mı gizlemeliyiz? Hangisi daha çok veri taşır, hangisi gözle daha az fark edilir, hangisi görüntü sıkıştırıldığında, filtrelendiğinde veya gürültü eklendiğinde ayakta kalır?
 
-Bir pikselin değeri 0–255 arasındadır. En düşük bit değiştiğinde parlaklık en fazla 1 birim değişir ve göz bunu fark etmez. Kenarlar ve dokulu bölgeler zaten "hareketli" olduğu için buradaki küçük değişiklikler hem göze hem de istatistiksel testlere daha az belli olur.
+Proje bu soruyu üç yöntem ve bunları birleştiren **çift katmanlı (hibrit)** bir yöntemle, 58 standart görüntü ve 14 görüntü işleme işlemi üzerinde cevaplar. Mesaj gizlenmeden önce AES-256 ile şifrelenir; bu, mesajı rastgele bitlere çeviren yardımcı bir adımdır.
 
-### Basit örnek
+## 2. Kullanılan sayısal görüntü işleme konuları
 
-| | İkili değer | Ondalık |
-|---|---|---|
-| Orijinal piksel | 1011 010**0** | 180 |
-| Gizlenecek bit: 1 | 1011 010**1** | 181 |
-
-Göz 180 ile 181 arasındaki farkı göremez.
-
----
-
-## 2. Sistem nasıl çalışıyor?
-
-**Gönderici (gizleme):**
-
-1. **[H3] Şifreleme:** Mesaj, paroladan türetilen 256 bitlik anahtarla AES-GCM ile şifrelenir; önüne 32 bitlik uzunluk başlığı eklenir ve bit dizisine çevrilir.
-2. **[H2] Referans ve kenarlar:** Örtü görüntünün son iki biti sıfırlanır (`pixel & 0xFC`), Gauss ile yumuşatılır, medyan tabanlı eşiklerle Canny kenarları çıkarılır.
-3. **[K1] Gömme haritası:** Kenarlar 3x3 genişletilir; her piksele Sobel gradyanı ve LBP doku kontrastından puan verilir.
-4. **[K2, K3] Sıra ve mod:** Pikseller paroladan türetilen tohumla karıştırılır; mesaj 1 bite sığıyorsa 1 bit, sığmıyorsa yüksek puanlı piksellere 2 bit yazılır.
-5. **[H4] Gömme:** Bitler LSB'lere yazılır, stego-görüntü PNG olarak kaydedilir.
-
-**Alıcı (çözme):**
-
-1. Stego-görüntünün `pixel & 0xFC` referansından aynı gömme haritası ve aynı sıra üretilir.
-2. **[H5]** İlk pikselden mod bayrağı, ardından 32 bitlik uzunluk başlığı okunur.
-3. Kalan bitler okunur, AES-GCM ile çözülür ve doğrulanır; parola yanlışsa ya da görüntü bozulmuşsa hata verilir.
-
-
-### Kritik fikir: ön-maskeleme (senkronizasyon)
-
-Alıcı, verinin hangi piksellerde olduğunu bilmek için kenar haritasını yeniden çıkarmak zorundadır. Ama gömme işlemi pikselleri değiştirdiği için stego-görüntüdeki kenarlar orijinalden farklı çıkabilir. Bu "kenar haritası kayması" sorunudur (ön-maskeleme olmadan Lena'da Canny IoU %93,34, sentetik görüntüde %76,56).
-
-Çözüm: Kenar haritası, gömmenin değiştirdiği bitler **sıfırlanmış** görüntüden çıkarılır. Gömme yalnızca bit-0 ve bit-1'i değiştirir; harita ise `pixel & 0xFC` (son iki bit sıfır) görüntüsünden hesaplanır. Bu yüzden gönderici ve alıcı **birebir aynı** haritayı bulur (IoU %100, 3 görüntüde doğrulandı).
+| Ders konusu | Projede nerede kullanılıyor |
+|---|---|
+| Piksel, bit düzlemi, gri düzey | LSB gömme; `pixel & 0xFC` ön-maskeleme; bit düzlemi dilimleme analizi |
+| Uzamsal filtreleme (Gauss, Sobel) | Gürültü azaltma, gradyan büyüklüğü ile kenar gücü |
+| Kenar tespiti (Canny, Sobel, Prewitt, LoG) | Gömme haritası; 4 dedektörün karşılaştırması |
+| Morfolojik işlemler (genişletme) | İnce Canny kenarlarını kalınlaştırarak kapasite artırma |
+| Doku analizi (LBP) | Pikselleri doku karmaşıklığına göre sıralama |
+| Eşikleme (medyan tabanlı, Otsu) | Uyarlanabilir Canny eşikleri; Sobel/Prewitt/LoG ikilileştirme |
+| Renk uzayları (RGB → YCbCr) | Renkli görüntüde yalnızca parlaklık (Y) kanalına gömme |
+| Ayrık Kosinüs Dönüşümü (DCT), JPEG | 8x8 blok DCT; katsayı bandının JPEG niceleme tablosuna göre seçimi |
+| Dalgacık dönüşümü (Haar DWT) | 2 seviyeli ayrıştırma; LH2 ve HL2 alt bantlarına gömme |
+| Fourier dönüşümü (FFT) | Fark görüntüsünün spektrum analizi |
+| Histogram işlemleri | Histogram karşılaştırması, χ² testi, histogram eşitleme saldırısı |
+| Görüntü iyileştirme ve bozulma | Gürültü, ortalama/medyan filtre, keskinleştirme, gama, parlaklık, ölçekleme, JPEG |
+| Görüntü kalitesi ölçütleri | PSNR, SSIM |
 
 ---
 
-## 3. Projenin özgün katkıları
+## 3. Yöntemler
 
-| Kod | Katkı | Neden önemli |
-|---|---|---|
-| K1 | **Doku ve kenar farkındalıklı gömme haritası:** Canny kenarları 3x3 morfolojik genişletmeyle kalınlaştırılır; her piksele Sobel gradyanı ve LBP/VAR doku kontrastından puan verilir. | Kapasiteyi Lena'da 0,042'den 0,199 bpp'ye çıkarır; veri önce en dokulu bölgelere gider. |
-| K2 | **Yüke göre uyarlanabilir bit derinliği:** Mesaj 1 bitlik kapasiteye sığıyorsa her piksele 1 bit, sığmıyorsa yüksek puanlı piksellere 2 bit yazılır. Seçilen mod, ilk pikseldeki bayrakla alıcıya bildirilir. | Küçük mesajlarda kalite korunur (2 bit gömme PSNR'ı ~4 dB düşürüyordu), büyük mesajlarda kapasite artar. |
-| K3 | **Parolaya bağlı gezme sırası:** Harita pikselleri, paroladan PBKDF2 ile türetilen tohumla karıştırılır. | Parolasız biri bitleri doğru sırayla okuyamaz; veri görüntüye yayılır. |
-| K4 | **Steganaliz ile karşılaştırma:** RS analizi ve artık (residual) görüntüden LBP ile ResNet50 öznitelikleri çıkarıp SVM ve Aşırı Öğrenme Makinesi (ELM) ile sınıflandıran bir dedektör. | Yöntemin tespit edilebilirliğini diğer LSB yöntemleriyle aynı koşullarda ölçer. |
+### 3.1 Uzamsal alan: kenar-LSB (`h2_canny_mask.py`, `h4_embed.py`, `h5_extract.py`)
+
+Bir pikselin değeri 0–255 arasındadır. En düşük biti (LSB) değiştirmek parlaklığı en fazla 1 değiştirir; göz bunu fark etmez. Kenar ve dokulu bölgeler zaten "hareketli" olduğu için buradaki değişiklikler daha da az belli olur.
+
+1. **Ön-maskeleme:** Görüntünün son iki biti sıfırlanır (`pixel & 0xFC`).
+2. **Gauss + uyarlanabilir Canny:** Eşikler görüntünün medyan parlaklığından hesaplanır.
+3. **Morfolojik genişletme (3x3):** 1 piksel kalınlığındaki kenarlar kalınlaştırılır.
+4. **Sobel + LBP puanı:** Kenar gücü ve doku karmaşıklığı yüksek pikseller önce kullanılır.
+5. **Yüke göre 1 veya 2 bit**, **paroladan türetilen gezme sırası**.
+
+**Neden ön-maskeleme?** Alıcının, verinin hangi piksellerde olduğunu bulmak için kenar haritasını yeniden çıkarması gerekir. Ama gömme pikselleri değiştirdiği için stego-görüntünün kenarları farklı çıkabilir (Lena'da IoU %93,27). Harita gömmenin dokunmadığı bitlerden çıkarıldığında gönderici ve alıcı birebir aynı haritayı bulur (IoU %100).
+
+### 3.2 Frekans alanı: DCT-QIM ve DWT-QIM (`h4_frekans.py`)
+
+- **8x8 blok DCT (JPEG ile aynı dönüşüm):** Her bloğun düşük-orta frekanslı 5 katsayısı (0,1), (1,0), (1,1), (0,2), (2,0) kullanılır. Düşük frekans görüntünün yapısını, yüksek frekans JPEG'in sildiği ince ayrıntıyı taşır; bu bant ikisinin arasındadır ve JPEG'in en ince nicelediği bölgedir (bkz. `sonuclar/frekans_dct_secimi.png`).
+- **2 seviyeli Haar DWT:** Görüntü LL, LH, HL, HH alt bantlarına ayrılır; veri 2. seviyenin yatay ve dikey ayrıntı bantlarına (LH2, HL2) konur.
+- **QIM (niceleme indeksi modülasyonu):** Katsayı, bit 0 ise Δ'nın katlarına, bit 1 ise Δ'nın katları + Δ/2'ye yuvarlanır (DCT'de Δ = 16, DWT'de Δ = 13). Alıcı katsayının hangi ızgaraya yakın olduğuna bakar; Δ/4'ten küçük bozulmalar biti değiştirmez.
+- **Tekrar ve yumuşak karar:** Mesaj kısaldıkça her bit daha çok kez, görüntünün farklı yerlerine yazılır; alıcı kopyaların güven puanlarını toplar.
+- **Renkli görüntüler:** RGB → YCbCr dönüşümü yapılır, veri yalnızca **Y (parlaklık)** kanalına gömülür. JPEG renk kanallarını alt örneklediği için Y kanalı sıkıştırmaya en dayanıklı kanaldır.
+
+### 3.3 Özgün katkı: çift katmanlı hibrit gizleme ve işlenme tespiti (`h4_hibrit.py`)
+
+Aynı görüntüye iki katman yazılır:
+
+| Katman | Alan | Ne taşır | Özelliği |
+|---|---|---|---|
+| 1 | Frekans (DCT-QIM) | kısa mesaj | JPEG, gürültü, parlaklık/gama değişimine dayanıklı |
+| 2 | Uzamsal (kenar-LSB) | uzun mesaj | yüksek kapasite, en küçük bozulmada kırılır |
+
+Alıcı iki katmanın durumuna bakarak görüntü hakkında karar verir:
+
+- Katman 2 okunuyor → **"Değiştirilmemiş"**
+- Katman 2 bozuk, Katman 1 okunuyor → **"İşlenmiş (kısa mesaj kurtarıldı)"**
+- İkisi de bozuk → **"Ağır işlenmiş veya parola yanlış"**
+
+Böylece sistem hem yüksek kapasite hem dayanıklılık sağlar, hem de kırılgan katmanı bir "mühür" gibi kullanarak görüntünün sıkıştırılıp filtrelenip filtrelenmediğini söyler.
 
 ---
 
@@ -75,141 +88,142 @@ cd canny-lsb-steganography
 pip install -r requirements.txt
 ```
 
-`tensorflow-cpu` yalnızca steganaliz deneyi (`h6_steganalysis.py`) için gerekir. İlk çalıştırmada ResNet50 ağırlıkları (~95 MB) otomatik indirilir.
-
----
-
-## 5. Hızlı kullanım: kendi mesajınızı gizleyin
+## 5. Hızlı kullanım
 
 ```bash
-# Gizle (çıktı mutlaka .png olmalı)
-python stego.py gizle data/standart/baboon.png gizli.png "Merhaba, bu gizli bir mesaj." parolam123
+# Uzamsal (yüksek kapasite, yalnızca PNG gibi kayıpsız formatlarda yaşar)
+python stego.py gizle data/standart/baboon.png gizli.png "Merhaba" parolam
+python stego.py coz gizli.png parolam
 
-# Oku
-python stego.py coz gizli.png parolam123
+# DCT (renkli görüntüde de çalışır, JPEG Q≥75'e dayanır)
+python stego.py gizle data/renkli/kodim23.png gizli_dct.png "Merhaba" parolam dct
+python stego.py coz gizli_dct.png parolam dct
 
-# Görüntüye en fazla kaç bayt sığar?
+# Hibrit: kısa dayanıklı mesaj + uzun mesaj, ardından işlenme durumu
+python stego.py hibrit data/standart/peppers.png hibrit.png "kısa mesaj" "uzun mesaj ..." parolam
+python stego.py hibrit-coz hibrit.png parolam
+
+# Her yöntemin kapasitesi
 python stego.py kapasite data/standart/lena.png
 ```
 
-Yanlış parola girilirse "Mesaj çözülemedi" uyarısı verilir. Görüntüyü JPEG olarak kaydetmek, yeniden boyutlandırmak veya filtrelemek gizli veriyi bozar (bkz. Bölüm 8).
-
----
-
-## 6. Dosyalar ve hedefler
+## 6. Dosyalar
 
 | Dosya | Hedef | Ne yapar |
 |---|---|---|
-| `h2_canny_mask.py` | H2 | LSB ön-maskeleme, Gauss, medyan tabanlı uyarlanabilir Canny, kenar IoU |
-| `h3_aes_capacity.py` | H3 | AES-256-GCM, PBKDF2 anahtar, 32 bit başlık, bit dönüşümü, kapasite kontrolü |
-| `h4_embed.py` | H4 | Gömme haritası (K1), 1/2 bit modu (K2), parolaya bağlı sıra (K3), gömme |
-| `h5_extract.py` | H5 | Veri çıkarma, AES çözme, BER |
-| `h45_test.py` | H4–H5 | Tam tur, BER, yanlış parola, kapasite testleri ve kanıt görseli |
-| `baselines.py` | H6 | Karşılaştırma yöntemleri: sıralı LSB, rastgele LSB, Canny-LSB |
-| `metrics.py` | H6 | PSNR, SSIM, χ² homojenlik testi, Westfeld χ² saldırısı, RS analizi |
-| `h6_quality.py` | H6 | Kalite ölçümleri (3 standart görüntü + 58 görüntülük test seti) |
-| `h6_rs_analysis.py` | H6 | RS steganalizi ile 4 yöntemin karşılaştırılması (58 görüntü) |
-| `h6_dip_analysis.py` | H6 | Görüntü işleme analizleri (kenar dedektörleri, genişletme, histogram, bit düzlemi, FFT, saldırılar) |
-| `h6_steganalysis.py` | H6 | LBP/ResNet50 + SVM/ELM steganaliz dedektörü (K4) |
-| `rapor_gorseli.py` | H7 | Rapordaki kanıt görseli |
-| `stego.py` | – | Komut satırı aracı |
-| `data/standart/` | – | USC-SIPI Lena (4.2.04), Baboon (4.2.03), Peppers (4.2.07), 512x512 gri |
-| `data/test_seti/` | – | 58 kayıpsız gri görüntü: USC-SIPI "misc" (40, sentetik test desenleri hariç) + Kodak (18) |
-| `data/yamalar/` | – | Test setinden kesilmiş 255 adet 256x256 yama |
-| `sonuclar/` | – | Üretilen tablolar (CSV) ve görseller (PNG) |
+| `h2_canny_mask.py` | H2 | Ön-maskeleme, Gauss, uyarlanabilir Canny, kenar IoU |
+| `h3_aes_capacity.py` | H3 | AES-256-GCM paketleme, 32 bit uzunluk başlığı, bit dönüşümü, kapasite kontrolü |
+| `h4_embed.py`, `h5_extract.py` | H4, H5 | Uzamsal kenar-LSB gömme ve çıkarma |
+| `h4_frekans.py` | H4, H5 | YCbCr, blok DCT, Haar DWT, QIM gömme ve çıkarma |
+| `h4_hibrit.py` | H4, H5 | Çift katmanlı gizleme ve işlenme tespiti |
+| `h45_test.py` | H4–H5 | Tam tur, BER, yanlış parola, kapasite testleri |
+| `h6_quality.py` | H6 | PSNR, SSIM, χ² (3 standart görüntü + 58 görüntü) |
+| `h6_saldirilar.py` | H6 | 14 görüntü işleme işlemine dayanıklılık + renkli deney |
+| `h6_frekans_analizi.py` | H6 | DCT bant seçimi, JPEG niceleme tablosu, fark görüntüsü FFT |
+| `h6_dip_analysis.py` | H6 | Kenar dedektörleri, genişletme, histogram, bit düzlemi |
+| `h6_rs_analysis.py` | H6 | RS istatistiksel analizi (uzamsal yöntemler) |
+| `baselines.py`, `metrics.py` | H6 | Karşılaştırma yöntemleri ve ölçütler |
+| `h6_steganalysis.py` | ek | LBP/ResNet50 + SVM/ELM deneyi (raporda kullanılmadı) |
+| `rapor_gorseli.py`, `stego.py` | H7 | Rapor görseli, komut satırı aracı |
+| `data/standart/` | – | USC-SIPI Lena, Baboon, Peppers (512x512 gri) |
+| `data/test_seti/` | – | 58 kayıpsız gri görüntü (USC-SIPI misc 40 + Kodak 18) |
+| `data/renkli/` | – | 18 renkli Kodak görüntüsü |
+| `sonuclar/` | – | Tüm tablolar (CSV) ve görseller (PNG) |
 
 ### Tüm deneyleri yeniden üretmek
 
 ```bash
-python h2_canny_mask.py      # H2 kanıtı
-python h3_aes_capacity.py    # H3 testleri
-python h45_test.py           # H4-H5 testleri
-python h6_quality.py         # PSNR / SSIM / χ² (~1 dk)
-python h6_rs_analysis.py     # RS steganalizi (~40 sn)
-python h6_dip_analysis.py    # görüntü işleme analizleri (~10 sn)
-python h6_steganalysis.py    # steganaliz (~3 dk, 4 çekirdekli CPU)
-python rapor_gorseli.py      # rapor görseli
+python h45_test.py             # H4-H5 testleri (~30 sn)
+python h6_quality.py           # PSNR / SSIM / χ² (~1 dk)
+python h6_saldirilar.py        # 14 işlem x 4 yöntem x 58 görüntü + renkli (~4 dk)
+python h6_frekans_analizi.py   # DCT bant seçimi ve FFT
+python h6_dip_analysis.py      # kenar dedektörleri, genişletme, histogram, bit düzlemi
+python h6_rs_analysis.py       # RS analizi (~40 sn)
+python rapor_gorseli.py        # rapor görseli
 ```
 
 ---
 
 ## 7. Sonuçlar
 
-Tüm deneyler kayıpsız kaynaklı görüntülerle yapıldı: 3 standart görüntü (USC-SIPI Lena, Baboon, Peppers) ve 58 görüntülük test seti (USC-SIPI "misc" + Kodak).
+### 7.1 Doğruluk
 
-### 7.1 Doğruluk (H4–H5)
+58 görüntünün 58'inde uzamsal yöntemle gizlenen mesaj eksiksiz çözüldü (**BER = 0**); yanlış parola 58/58 reddedildi. DCT, DWT ve hibrit yöntemler de saldırı yokken mesajı kurtardı (hibrit katman 1: 53/54).
 
-- 3 standart görüntüde 720 baytlık mesaj ve tam kapasite mesajı eksiksiz çözüldü, gönderici ve alıcı haritaları aynı, **BER = 0**.
-- 58 görüntünün **58'inde** (her birinde kapasitenin %50'si kadar rastgele mesaj) tam tur başarılı, BER = 0; yanlış parola 58/58 reddedildi.
+### 7.2 Kalite (aynı 64 baytlık mesaj, 54 görüntü)
 
-### 7.2 Kapasite ve kalite (H3, H6)
+| Yöntem | PSNR ort. (dB) | PSNR en düşük | SSIM ort. | SSIM en düşük | Kapasite (Lena) |
+|---|---|---|---|---|---|
+| Uzamsal kenar-LSB | 75,59 | 69,55 | 1,0000 | 1,0000 | 6468 bayt |
+| DCT-QIM | 45,82 | 45,58 | 0,9898 | 0,9805 | 797 bayt |
+| DWT-QIM | 45,48 | 45,12 | 0,9881 | 0,9769 | 1309 bayt |
+| Hibrit | 45,75 | 45,45 | 0,9898 | 0,9803 | 797 + ~6400 bayt |
 
-| Görüntü | Kapasite (bpp) | PSNR, 0,05 bpp (dB) | PSNR, tam kapasite (dB) | SSIM, tam kapasite |
+Uzamsal yöntem yalnızca gereken pikselleri değiştirdiği için çok yüksek PSNR verir. Frekans yöntemleri dayanıklılık için bütün katsayıları kullanır; PSNR yine de 45 dB hedefinin üstündedir. Uzamsal yöntem tam kapasitede de PSNR ≥ 49,1 dB, SSIM ≥ 0,9978 verir (58 görüntü).
+
+**Renkli görüntüler (18 Kodak, Y kanalına DCT):** PSNR ort. 45,74 dB; mesaj kayıpsız, JPEG Q=90 ve JPEG Q=75 sonrasında 18/18 görüntüde kurtarıldı.
+
+### 7.3 Dayanıklılık: 14 görüntü işleme işlemi (54 görüntü)
+
+Mesajın eksiksiz kurtarıldığı görüntü oranı (%), tablo: `sonuclar/h6_saldirilar.csv`, görsel: `sonuclar/h6_saldirilar.png`. (Hibrit yöntemin 1000 baytlık uzun mesajı 4 düşük kenarlı görüntüye sığmadığı için karşılaştırma 54 görüntüde yapıldı.)
+
+| İşlem | Uzamsal | DCT | DWT | Hibrit K1 |
 |---|---|---|---|---|
-| Lena | 0,199 | 64,13 | 55,20 | 0,99983 |
-| Baboon | 0,581 | 64,16 | 50,46 | 0,99970 |
-| Peppers | 0,185 | 64,15 | 55,45 | 0,99983 |
+| Saldırı yok | 100 | 100 | 100 | 98 |
+| Gauss gürültüsü σ=2 | 0 | 96 | 85 | 91 |
+| Tuz-biber %1 | 0 | 37 | **98** | 41 |
+| Ortalama filtre 3x3 | 0 | 11 | 0 | 11 |
+| Gauss bulanıklaştırma σ=0,8 | 0 | 28 | 0 | 24 |
+| Medyan filtre 3x3 | 0 | 20 | 0 | 19 |
+| Keskinleştirme | 0 | 46 | 30 | 50 |
+| Histogram eşitleme | 0 | 0 | 0 | 0 |
+| Gama 0,9 | 0 | 83 | 94 | 81 |
+| Parlaklık +10 | 0 | 96 | 96 | 96 |
+| JPEG Q=90 | 0 | 98 | 98 | 98 |
+| JPEG Q=75 | 0 | **98** | 19 | 98 |
+| JPEG Q=50 | 0 | 6 | 0 | 13 |
+| Ölçekleme %50 ve geri | 0 | 56 | 61 | 59 |
 
-**58 görüntülük test seti** (`sonuclar/h6_kalite_test_seti.csv`):
+**Yorumlar (ders konularıyla):**
+- **Uzamsal LSB** en küçük işlemde bile yok oluyor: her işlem en düşük bitleri yeniden yazıyor.
+- **DCT JPEG'e dayanıklı**, çünkü JPEG de aynı 8x8 DCT'yi kullanır ve veri, JPEG'in en ince nicelediği katsayılardadır. DWT'nin bant yapısı JPEG bloklarıyla örtüşmediği için Q=75'te düşüyor.
+- **DWT tuz-biber gürültüsüne dayanıklı** (%98): 2. seviye katsayılar 4x4 piksel bölgeyi temsil eder; tek bir bozuk piksel katsayıyı az etkiler. DCT'de bozuk piksel bütün 8x8 bloğun katsayılarına yayılır.
+- **Alçak geçiren filtreler** (ortalama, Gauss, medyan) DCT/DWT'de verinin bulunduğu frekansları da zayıflattığı için her iki yöntemi de büyük ölçüde bozuyor.
+- **Histogram eşitleme** doğrusal olmayan bir gri düzey dönüşümüdür; katsayıları Δ'dan çok büyük oranda değiştirdiği için tüm yöntemleri bozuyor.
+- **Parlaklık +10** yalnızca DC katsayısını değiştirir; AC katsayılarındaki veri korunur (%96).
+- **Hibrit işlenme tespiti:** 14 işlemin hepsinde ve 54 görüntünün hepsinde doğru karar (%100); saldırı yokken hiç yanlış alarm yok.
 
-| Ölçüt | Sonuç | Hedef |
-|---|---|---|
-| Kapasite | medyan 0,208 bpp (0,035–0,800); 53/58 görüntüde ≥ 0,05 | ≥ 0,05 bpp |
-| PSNR, tam kapasite | en düşük 49,08 dB, ortalama 54,96 dB | ≥ 45 dB – 58/58 |
-| SSIM, tam kapasite | en düşük 0,99778 | ≥ 0,98 – 58/58 |
-| χ² homojenlik p, 0,05 bpp | 44/53 görüntüde p > 0,05 | p > 0,05 |
-| χ² homojenlik p, tam kapasite | 24/58 görüntüde p > 0,05 | p > 0,05 |
+### 7.4 Frekans bandı seçimi (Δ = 16, 3 standart görüntü)
 
-χ² testinin başarısız olduğu görüntüler iki gruptur: (1) histogramı seyrek olanlar (ör. SIPI 7.1.01'de değer aralığında 104 gri düzey hiç kullanılmamış; LSB değişimi bu boş düzeyleri doldurduğu için histogram belirgin değişir), (2) büyük (768x512, 1024x1024) görüntüler: piksel sayısı arttıkça test küçük farkları da anlamlı bulur. Kapasitesi 0,05 bpp altında kalan 5 görüntü düşük kontrastlı/az kenarlı görüntülerdir (SIPI 4.2.02, 7.1.02, 7.1.04, 7.1.08, 7.1.10).
+| Bant | PSNR | JPEG 90 | JPEG 75 | JPEG 60 | JPEG 50 |
+|---|---|---|---|---|---|
+| Düşük-orta (seçilen) | 45,7 dB | 3/3 | 3/3 | **3/3** | 0/3 |
+| Orta | 46,7 dB | 3/3 | 3/3 | 0/3 | 0/3 |
 
-Westfeld χ² saldırısı Baboon'un **orijinalini** de %51,7 olasılıkla "gömülü" işaretledi; dokulu görüntülerde yanlış alarm verdiği için daha güçlü RS analizi kullanıldı (7.4).
+Düşük-orta bant 1 dB daha düşük PSNR'a karşılık JPEG Q=60'ta da ayakta kalıyor.
 
-### 7.3 Görüntü işleme analizleri
+### 7.5 Uzamsal alan analizleri
 
-**Kenar dedektörleri (Lena):** Ön-maskeleme olmadan, LSB'ler rastgele değiştirildiğinde kenar haritasının ne kadar korunduğu (IoU):
-
-| Dedektör | Kapasite (bpp) | IoU ön-maskesiz | IoU ön-maskeli |
-|---|---|---|---|
-| Sobel (Otsu) | 0,117 | %98,29 | %100 |
-| Prewitt (Otsu) | 0,117 | %97,83 | %100 |
-| LoG (Otsu) | 0,097 | %91,88 | %100 |
-| Canny (uyarlanabilir) | 0,042 | %93,27 | %100 |
-
-Ön-maskeleme dört dedektörün hepsinde senkronizasyonu %100 yapıyor. Canny en ince ve en tutarlı kenarları verdiği için seçildi; düşük kapasitesi K1 genişletmesiyle telafi edildi.
-
-**Morfolojik genişletme:** Çekirdek büyüdükçe kapasite artar, PSNR düşer (Lena: 1x1 → 0,063 bpp / 60,1 dB; 3x3 → 0,199 / 55,2; 7x7 → 0,373 / 52,4). 3x3, kapasite ile kalite arasında denge olarak seçildi (`sonuclar/dip_genisletme.png`).
-
-**Histogram, bit düzlemi, FFT:** Tam kapasitede Lena'daki piksellerin %8,3'ü değişti, en büyük fark 3 gri düzey. Değişiklik yalnızca bit-0 ve bit-1 düzlemlerinde; fark görüntüsünün FFT spektrumunda belirgin bir frekans deseni yok (`sonuclar/dip_bit_duzlemi_fft.png`, `dip_histogram.png`).
-
-### 7.4 Steganaliz (K4)
-
-**RS analizi** (Fridrich vd. 2001), LSB değiştirmeye karşı en bilinen yapısal saldırılardan biridir ve gömme oranını tahmin eder. 58 görüntülük sette, her yük oranında tüm yöntemler önerilen yöntemin kapasitesinin yettiği aynı görüntülerde ölçüldü. **AUC = 0,5 → tespit edilemez, 1,0 → kesin tespit.**
-
-| Yük | Sıralı LSB | Rastgele LSB | Canny-LSB | **Önerilen** |
-|---|---|---|---|---|
-| 0,02 bpp (58 görüntü) | 0,629 | 0,620 | 0,528 (47) | **0,537** |
-| 0,05 bpp (53 görüntü) | 0,753 | 0,740 | 0,571 (26) | **0,577** |
-| 0,10 bpp (47 görüntü) | 0,865 | 0,852 | kapasite yetersiz | **0,656** |
-
-Yorum: Önerilen yöntem RS tahminini klasik LSB yöntemlerine göre yaklaşık 3,5 kat daha az artırıyor (0,10 bpp'de +0,031'e karşı +0,10–0,11). Canny-LSB benzer gizlilik sağlıyor ama 0,05 bpp'yi yalnızca 26 görüntüde taşıyabiliyor, 0,10 bpp'yi hiçbirinde taşıyamıyor; önerilen yöntem 47 görüntüde taşıyor. Kenar ve doku bölgelerindeki piksel grupları RS'nin "düzenli/tekil" ayrımında zaten düzensiz olduğundan, buraya yapılan değişiklik RS istatistiğini az etkiliyor.
-
-**LBP/ResNet50 + SVM/ELM dedektörü:** 255 kayıpsız yamada (gruplu 5 katlı çapraz doğrulama) hiçbir yöntemi ≤ 0,10 bpp'de ayırt edemedi (doğruluk %48–53). Aynı dedektör, ilk denemede kullanılan JPEG kaynaklı yamalarda %59–76 doğruluk vermişti; yani o sonuç yöntemlerden çok JPEG sıkıştırma izlerine bağlıydı. ImageNet'te eğitilmiş ResNet50 öznitelikleri ±1'lik değişimlere duyarlı değil. Tablo: `sonuclar/h6_steganaliz.csv`.
+- **Kenar dedektörleri (Lena):** Ön-maskesiz IoU: Sobel %98,29, Prewitt %97,83, LoG %91,88, Canny %93,27; ön-maskeli hepsi %100.
+- **Genişletme (Lena):** 1x1 → 0,063 bpp / 60,1 dB; 3x3 → 0,199 / 55,2; 7x7 → 0,373 / 52,4.
+- **Kapasite (58 görüntü):** medyan 0,208 bpp; 53/58 görüntüde ≥ 0,05 bpp.
+- **RS istatistiksel analizi (58 görüntü, 0,10 bpp):** AUC sıralı LSB 0,865, rastgele LSB 0,852, kenar-LSB **0,656** (0,5 = ayırt edilemez). Kenar ve doku bölgelerine gömmek istatistiksel izi azaltıyor.
+- **Histogram ve bit düzlemi:** Tam kapasitede Lena'da piksellerin %8,3'ü değişti, en büyük fark 3 gri düzey; değişiklik yalnızca bit-0 ve bit-1 düzlemlerinde.
 
 ---
 
 ## 8. Sınırlılıklar
 
-- **Kayıpsız format zorunlu.** Gauss gürültüsü (σ=1), medyan filtre veya JPEG sonrasında mesaj çözülemiyor (BER 0,22–0,51). Tuz-biber gürültüsünde bit hatası çok az (BER ≤ 0,0005) olsa da kenar haritası değiştiği için sıra bozuluyor. AES-GCM bu bozulmaları her zaman tespit ediyor; yanlış bir mesaj asla "doğru" gibi gösterilmiyor.
-- **χ² homojenlik ölçütü** seyrek histogramlı ve büyük görüntülerde, özellikle tam kapasitede sağlanamıyor (24/58).
-- **Düşük kenarlı görüntüler:** 5/58 görüntüde kapasite 0,05 bpp'nin altında.
-- **Yalnızca gri tonlama.** Renkli görüntüler gri tona çevrilerek işleniyor.
+- Histogram eşitleme, alçak geçiren filtreler ve JPEG Q=50 frekans yöntemlerini de bozuyor.
+- DWT'de en düşük SSIM 0,977 (hedef 0,98; ortalama 0,988).
+- χ² histogram testi, uzamsal yöntemde tam kapasitede 24/58 görüntüde geçiyor (seyrek histogramlı ve büyük görüntüler).
+- 5/58 düşük kenarlı görüntüde uzamsal kapasite 0,05 bpp'nin altında.
 
 ## 9. Gelecek çalışmalar
 
-- Hata düzeltme kodu (ör. Reed-Solomon) ile hafif gürültüye dayanıklılık.
-- Renkli görüntülerde YCbCr dönüşümüyle kapasiteyi artırma.
-- Steganaliz için uçtan uca eğitilmiş bir CNN (ör. SRNet) ile daha güçlü değerlendirme.
-- χ² başarısını artırmak için histogramı koruyan gömme (ör. boş gri düzeyleri doldurmayan piksel seçimi).
+- Filtre ve histogram işlemlerine karşı hata düzeltme kodları (ör. Reed-Solomon) ve histogram eşitlemeye dayanıklı oran tabanlı gömme.
+- Katsayı gücünü bloğun dokusuna göre ayarlayan algısal maskeleme.
+- Hibrit yapının işlenen bölgeyi de gösteren blok bazlı bir kurcalama haritasına genişletilmesi.
 
 ## 10. Kaynaklar
 
@@ -218,9 +232,10 @@ Yorum: Önerilen yöntem RS tahminini klasik LSB yöntemlerine göre yaklaşık 
 - [10] Westfeld, A., Pfitzmann, A. (2000). Attacks on steganographic systems.
 - [11] NIST FIPS 197 – Advanced Encryption Standard.
 - [12] Wang, Z. vd. (2004). Image quality assessment: from error visibility to structural similarity.
-- USC-SIPI Image Database, "misc" cilt; Kodak Lossless True Color Image Suite.
+- Chen, B., Wornell, G. W. (2001). Quantization index modulation. IEEE Trans. Information Theory.
+- Wallace, G. K. (1992). The JPEG still picture compression standard. IEEE Trans. Consumer Electronics.
+- Mallat, S. (1989). A theory for multiresolution signal decomposition: the wavelet representation. IEEE TPAMI.
+- Fridrich, J., Goljan, M., Du, R. (2001). Reliable detection of LSB steganography in color and grayscale images.
 - Ojala, T. vd. (2002). Multiresolution gray-scale and rotation invariant texture classification with local binary patterns. IEEE TPAMI.
-- Fridrich, J., Goljan, M., Du, R. (2001). Reliable detection of LSB steganography in color and grayscale images. ACM Multimedia Workshop.
-- Fridrich, J., Kodovsky, J. (2012). Rich models for steganalysis of digital images. IEEE TIFS.
-- He, K. vd. (2016). Deep residual learning for image recognition. CVPR.
-- Huang, G.-B. vd. (2006). Extreme learning machine: theory and applications. Neurocomputing.
+- Gonzalez, R. C., Woods, R. E. Digital Image Processing (4. baskı). Pearson.
+- USC-SIPI Image Database ("misc"); Kodak Lossless True Color Image Suite.

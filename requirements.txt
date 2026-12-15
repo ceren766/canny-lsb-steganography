@@ -5,4 +5,4 @@ pycryptodome
 scikit-image
 scikit-learn
 scipy
-tensorflow-cpu   # yalnızca h6_steganalysis.py için
+tensorflow-cpu   # yalnızca ek deney h6_steganalysis.py için (isteğe bağlı)
