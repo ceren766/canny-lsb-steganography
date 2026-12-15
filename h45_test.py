@@ -18,7 +18,7 @@ from h5_extract import ber, extract_message, extract_payload_bits
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "sonuclar")
 PASSWORD = "YZM209-gizli-parola"
-IMAGES = ["lena", "baboon", "fruits"]
+IMAGES = ["lena", "baboon", "peppers"]
 
 
 def load(name):
@@ -63,6 +63,24 @@ def main():
         all_ok &= ok
         rows.append((name, info, sync, ok_round, b_err, ok_wrong, ok_cap, ok_full))
 
+    # Test seti: 58 görüntünün her birinde, kapasiteye sığan en uzun mesajın %50'si
+    import glob
+    paths = sorted(glob.glob(os.path.join(BASE, "data", "test_seti", "*.png")))
+    n_ok, ber_sum, wrong_ok = 0, 0.0, 0
+    for p in paths:
+        cover = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+        msg = os.urandom(max(1, max_plaintext_bytes(cover, PASSWORD) // 2))
+        bits = bytes_to_bits(build_payload(encrypt_message(msg, PASSWORD)))
+        stego, _ = embed_bits(cover, bits, PASSWORD)
+        b_err = ber(bits, extract_payload_bits(stego, PASSWORD))
+        ber_sum += b_err
+        n_ok += extract_message(stego, PASSWORD) == msg and b_err == 0
+        try:
+            extract_message(stego, "yanlis-parola")
+        except ValueError:
+            wrong_ok += 1
+    all_ok &= n_ok == len(paths) and wrong_ok == len(paths)
+
     yes = lambda b: "BAŞARILI" if b else "BAŞARISIZ"
     print("-" * 100)
     print(f"Mesaj: {len(message)} bayt düz metin (+48 bayt AES/başlık ek yükü)")
@@ -71,6 +89,8 @@ def main():
               f"2-bit piksel={info['iki_bitlik_piksel']}, eşik={info['esikler']}, mesaj modu={info['mod']}")
         print(f"        senkron harita: {yes(sync)} | tam tur: {yes(r)} | BER={b:.4f} | "
               f"yanlış parola reddi: {yes(w)} | kapasite aşımı: {yes(c)} | tam kapasite (mod 2): {yes(f)}")
+    print(f"Test seti ({len(paths)} görüntü, kapasitenin %50'si): tam tur {n_ok}/{len(paths)}, "
+          f"ortalama BER={ber_sum / len(paths):.4f}, yanlış parola reddi {wrong_ok}/{len(paths)}")
     print("-" * 100)
 
     # Kanıt görseli (Lena)
