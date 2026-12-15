@@ -1,0 +1,74 @@
+# Canlı Demo Kılavuzu (Sunum)
+
+Hoca "projeni çalıştır, göster" dediğinde tek komut yeter: `python demo.py`. Demo yaklaşık **3 dakika** sürer, her adımda Enter'a basarak ilerlersiniz.
+
+---
+
+## 1. Sunumdan ÖNCE (evde, bir kez) – Windows kurulumu
+
+1. **Python kurun** (3.10 veya üstü): https://www.python.org/downloads/ – kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin.
+2. **Projeyi indirin:** https://github.com/ceren766/canny-lsb-steganography → yeşil **Code** düğmesi → **Download ZIP** → ZIP'i örneğin `C:\proje` klasörüne çıkarın.
+   (Git kuruluysa: `git clone https://github.com/ceren766/canny-lsb-steganography`)
+3. **Komut satırını açın:** Klasörün içindeyken adres çubuğuna `cmd` yazıp Enter'a basın.
+4. **Kütüphaneleri kurun** (internet gerekir, 2-3 dakika):
+   ```
+   pip install -r requirements.txt
+   ```
+5. **Prova:** `python demo.py --hizli` – hata vermeden sonuna kadar gitmeli. Açılan pencereleri kapattıkça ilerler.
+
+> Sunum günü internet gerekmez; her şey bilgisayarınızda çalışır.
+
+---
+
+## 2. Sunumda – adım adım ne olur, ne söylersiniz
+
+Komut: `python demo.py`
+
+| Adım | Ekranda ne var | Söyleyeceğiniz (özet) |
+|---|---|---|
+| **1** | 4 görsel: örtü görüntü, Gauss filtresi, Canny + genişletme, gömme haritası | "Görüntünün son iki bitini sıfırlıyorum, Gauss ile yumuşatıp eşikleri medyandan hesaplanan uyarlanabilir Canny uyguluyorum. İnce kenarları 3x3 morfolojik genişletmeyle kalınlaştırıyorum; Sobel gradyanı ve LBP dokusuyla puanlıyorum. Beyaz pikseller 2 bit, gri olanlar 1 bit taşıyor. Son iki biti sıfırladığım için alıcı aynı haritayı bulabiliyor." |
+| **2** | Konsolda iki mesaj | "İki katman gizliyorum: kısa mesajı 8x8 blok DCT'nin düşük-orta frekans katsayılarına, yani JPEG'in kullandığı dönüşüme; uzun mesajı kenar piksellerine. Mesajlar önce AES-256 ile şifreleniyor." |
+| **3** | Orijinal, stego, fark ×20, farkın FFT'si | "Gözle fark yok: PSNR ≈ 45,7 dB, SSIM ≈ 0,989. Fark görüntüsü gürültü gibi. FFT'de enerji merkeze yakın düşük-orta frekanslarda toplanıyor, çünkü veriyi oraya koydum." |
+| **4** | Karar: **Değiştirilmemiş**, iki mesaj da okundu | "Alıcı aynı parolayla iki mesajı da eksiksiz okuyor. Uzun katman okunduğu için görüntünün değişmediğini söylüyor." |
+| **5** | JPEG Q=75 → Karar: **İşlenmiş**, kısa mesaj kurtarıldı | "Görüntüyü WhatsApp gibi JPEG ile sıkıştırdım. LSB katmanı yok oldu ama DCT katmanı ayakta, çünkü JPEG de aynı 8x8 DCT'yi kullanıyor ve veri JPEG'in en ince nicelediği katsayılarda. Sistem ayrıca görüntünün işlendiğini fark etti. Projenin özgün katkısı bu çift katman." |
+| **6** | Histogram eşitleme → **Ağır işlenmiş** | "Histogram eşitleme doğrusal olmayan bir dönüşüm; katsayıları çok değiştirdiği için iki katman da bozuluyor. Bu, raporda yazdığım sınırlılık." |
+| **7** | Yanlış parola → okunamadı | "Parola yanlışsa piksellerin gezme sırası ve şifre anahtarı farklı olduğu için hiçbir şey okunamıyor." |
+
+Bittiğinde tüm görseller `demo_cikti\` klasöründedir.
+
+---
+
+## 3. Hocanın sorabileceği sorular
+
+**"Kendi seçtiğim bir görüntüyle dene."**
+```
+python demo.py --goruntu "C:\yol\resim.jpg"
+```
+Görüntü gri tona çevrilir. Çok düz ve kenarsız bir görüntüde uzun mesaj sığmayabilir; o zaman "kapasite" hatası verir. Bunun için `python stego.py kapasite resim.jpg` ile önce kapasiteye bakılabilir.
+
+**"Renkli görüntüde çalışıyor mu?"**
+```
+python stego.py gizle data\renkli\kodim23.png renkli.png "Merhaba hocam" parola dct
+python stego.py coz renkli.png parola dct
+```
+"Renkli görüntüyü YCbCr'ye çevirip yalnızca Y (parlaklık) kanalına gömüyorum; JPEG renk kanallarını alt örneklediği için en dayanıklı kanal bu."
+
+**"JPEG'e dayanıklılığı göster."** Adım 5 bunu gösterir. Elle denemek için bir görüntüyü Paint'te JPEG olarak kaydedip `python stego.py coz dosya.jpg parola dct` ile okuyabilirsiniz (Paint'in kalitesi yüksek olduğu için genelde okunur).
+
+**"Neden bu DCT katsayıları?"** `sonuclar\frekans_dct_secimi.png`: "JPEG Q=75 niceleme tablosunda en küçük adımlar sol üstte. DC'ye dokunmadım, çünkü parlaklık değişimi göze çarpar; yüksek frekansları JPEG siliyor. Seçtiğim bant JPEG Q=60'ta da okunuyor, orta bant okunamıyor."
+
+**"Neden DWT JPEG'de kötü?"** "JPEG 8x8 DCT bloklarıyla çalışıyor; Haar dalgacık bantları bu bloklarla örtüşmediği için niceleme hatası verinin olduğu katsayılara doğrudan düşüyor. Buna karşılık DWT tuz-biber gürültüsünde %98 ile en iyisi, çünkü 2. seviye katsayı 4x4'lük bölgenin ortalaması gibi davranıyor."
+
+**"Tüm sonuçlar nerede?"** `sonuclar\h6_saldirilar.png` (14 işlem x 4 yöntem ısı haritası), `KILAVUZ.md` bölüm 7.
+
+---
+
+## 4. Bir şey ters giderse
+
+| Sorun | Çözüm |
+|---|---|
+| `python` tanınmıyor | `py demo.py` deneyin; olmazsa Python'u "Add to PATH" ile yeniden kurun. |
+| `ModuleNotFoundError` | `pip install -r requirements.txt` komutunu proje klasöründe tekrar çalıştırın. |
+| Pencere açılmıyor / donuyor | `python demo.py --pencere-yok` – görselleri `demo_cikti\` klasörüne kaydeder; dosyaları açıp gösterin. |
+| Türkçe karakterler bozuk | Görüntüyü etkilemez; Windows Terminal kullanırsanız düzelir. |
+| Bilgisayar tamamen çalışmıyor | Hazır görseller depoda: `sonuclar\demo\` (aynı demonun önceden alınmış çıktıları). |

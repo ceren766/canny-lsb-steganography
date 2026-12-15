@@ -15,4 +15,6 @@ python stego.py gizle data/standart/baboon.png gizli.png "Merhaba" parolam dct
 python stego.py coz gizli.png parolam dct
 ```
 
+**Canlı demo:** `python demo.py` (adım adım anlatım: **[DEMO.md](DEMO.md)**)
+
 Ayrıntılar, deneyler ve sonuçlar: **[KILAVUZ.md](KILAVUZ.md)**
