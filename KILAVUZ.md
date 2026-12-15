@@ -85,8 +85,12 @@ Python 3.10 veya üstü gerekir.
 ```bash
 git clone https://github.com/ceren766/canny-lsb-steganography
 cd canny-lsb-steganography
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+Canlı demo: `python demo.py` (adım adım anlatım ve Mac kurulumu: `DEMO.md`).
 
 ## 5. Hızlı kullanım
 

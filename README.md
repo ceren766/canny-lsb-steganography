@@ -10,6 +10,7 @@ Bir mesaj gri veya renkli bir görüntüye üç yolla gizlenir ve 14 görüntü 
 - **Hibrit (özgün katkı):** DCT katmanı + uzamsal katman; görüntünün işlenip işlenmediğini de söyler
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python stego.py gizle data/standart/baboon.png gizli.png "Merhaba" parolam dct
 python stego.py coz gizli.png parolam dct

@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 demo_cikti/
+.venv/
+.DS_Store

@@ -1,22 +1,45 @@
 # Canlı Demo Kılavuzu (Sunum)
 
-Hoca "projeni çalıştır, göster" dediğinde tek komut yeter: `python demo.py`. Demo yaklaşık **3 dakika** sürer, her adımda Enter'a basarak ilerlersiniz.
+Hoca "projeni çalıştır, göster" dediğinde Terminal'de tek komut yeter: `python demo.py`. Demo yaklaşık **3 dakika** sürer, her adımda Enter'a basarak ilerlersiniz.
 
 ---
 
-## 1. Sunumdan ÖNCE (evde, bir kez) – Windows kurulumu
+## 1. Sunumdan ÖNCE (evde, bir kez) – Mac kurulumu
 
-1. **Python kurun** (3.10 veya üstü): https://www.python.org/downloads/ – kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin.
-2. **Projeyi indirin:** https://github.com/ceren766/canny-lsb-steganography → yeşil **Code** düğmesi → **Download ZIP** → ZIP'i örneğin `C:\proje` klasörüne çıkarın.
-   (Git kuruluysa: `git clone https://github.com/ceren766/canny-lsb-steganography`)
-3. **Komut satırını açın:** Klasörün içindeyken adres çubuğuna `cmd` yazıp Enter'a basın.
-4. **Kütüphaneleri kurun** (internet gerekir, 2-3 dakika):
+1. **Terminal'i açın:** Cmd + Boşluk → "Terminal" yazın → Enter.
+2. **Python 3 var mı bakın:**
    ```
+   python3 --version
+   ```
+   `Python 3.10` veya üstü yazmalı. Yoksa https://www.python.org/downloads/macos/ adresinden yükleyin (ya da `xcode-select --install` isteyen pencere çıkarsa "Yükle"ye basın).
+3. **Projeyi indirin:**
+   ```
+   cd ~/Desktop
+   git clone https://github.com/ceren766/canny-lsb-steganography
+   cd canny-lsb-steganography
+   ```
+   (Git yoksa: GitHub sayfasında yeşil **Code** → **Download ZIP**, Masaüstüne çıkarın, sonra `cd ~/Desktop/canny-lsb-steganography-main`.)
+4. **Sanal ortam kurun ve kütüphaneleri yükleyin** (internet gerekir, 2-3 dakika):
+   ```
+   python3 -m venv .venv
+   source .venv/bin/activate
    pip install -r requirements.txt
    ```
-5. **Prova:** `python demo.py --hizli` – hata vermeden sonuna kadar gitmeli. Açılan pencereleri kapattıkça ilerler.
+   Satır başında `(.venv)` görünüyorsa ortam açık demektir.
+5. **Prova:**
+   ```
+   python demo.py --hizli
+   ```
+   Her adımda bir pencere açılır; pencereyi kapattıkça (kırmızı düğme veya Cmd + W) demo ilerler. Sonuna kadar hatasız gitmeli.
 
-> Sunum günü internet gerekmez; her şey bilgisayarınızda çalışır.
+**Sunum günü** (internet gerekmez):
+```
+cd ~/Desktop/canny-lsb-steganography
+source .venv/bin/activate
+python demo.py
+```
+
+> İpucu: Sunumdan önce Terminal'in yazı boyutunu büyütün (Cmd + +), arka planda açık pencereleri kapatın.
 
 ---
 
@@ -34,7 +57,7 @@ Komut: `python demo.py`
 | **6** | Histogram eşitleme → **Ağır işlenmiş** | "Histogram eşitleme doğrusal olmayan bir dönüşüm; katsayıları çok değiştirdiği için iki katman da bozuluyor. Bu, raporda yazdığım sınırlılık." |
 | **7** | Yanlış parola → okunamadı | "Parola yanlışsa piksellerin gezme sırası ve şifre anahtarı farklı olduğu için hiçbir şey okunamıyor." |
 
-Bittiğinde tüm görseller `demo_cikti\` klasöründedir.
+Bittiğinde tüm görseller `demo_cikti/` klasöründedir (`open demo_cikti` ile Finder'da açılır).
 
 ---
 
@@ -42,24 +65,24 @@ Bittiğinde tüm görseller `demo_cikti\` klasöründedir.
 
 **"Kendi seçtiğim bir görüntüyle dene."**
 ```
-python demo.py --goruntu "C:\yol\resim.jpg"
+python demo.py --goruntu ~/Desktop/resim.jpg
 ```
-Görüntü gri tona çevrilir. Çok düz ve kenarsız bir görüntüde uzun mesaj sığmayabilir; o zaman "kapasite" hatası verir. Bunun için `python stego.py kapasite resim.jpg` ile önce kapasiteye bakılabilir.
+(Dosyayı Finder'dan Terminal penceresine sürükleyip bırakırsanız yolu kendisi yazar.) Görüntü gri tona çevrilir. Çok düz ve kenarsız bir görüntüde uzun mesaj sığmayabilir; o zaman "kapasite" hatası verir. Bunun için `python stego.py kapasite resim.jpg` ile önce kapasiteye bakılabilir.
 
 **"Renkli görüntüde çalışıyor mu?"**
 ```
-python stego.py gizle data\renkli\kodim23.png renkli.png "Merhaba hocam" parola dct
+python stego.py gizle data/renkli/kodim23.png renkli.png "Merhaba hocam" parola dct
 python stego.py coz renkli.png parola dct
 ```
 "Renkli görüntüyü YCbCr'ye çevirip yalnızca Y (parlaklık) kanalına gömüyorum; JPEG renk kanallarını alt örneklediği için en dayanıklı kanal bu."
 
-**"JPEG'e dayanıklılığı göster."** Adım 5 bunu gösterir. Elle denemek için bir görüntüyü Paint'te JPEG olarak kaydedip `python stego.py coz dosya.jpg parola dct` ile okuyabilirsiniz (Paint'in kalitesi yüksek olduğu için genelde okunur).
+**"JPEG'e dayanıklılığı göster."** Adım 5 bunu gösterir. Elle denemek için stego-görüntüyü Önizleme (Preview) ile açıp Dosya → Dışa Aktar → JPEG olarak kaydedin ve `python stego.py coz dosya.jpg parola dct` ile okuyun (kalite kaydırıcısı orta-yüksekte olmalı).
 
-**"Neden bu DCT katsayıları?"** `sonuclar\frekans_dct_secimi.png`: "JPEG Q=75 niceleme tablosunda en küçük adımlar sol üstte. DC'ye dokunmadım, çünkü parlaklık değişimi göze çarpar; yüksek frekansları JPEG siliyor. Seçtiğim bant JPEG Q=60'ta da okunuyor, orta bant okunamıyor."
+**"Neden bu DCT katsayıları?"** `sonuclar/frekans_dct_secimi.png`: "JPEG Q=75 niceleme tablosunda en küçük adımlar sol üstte. DC'ye dokunmadım, çünkü parlaklık değişimi göze çarpar; yüksek frekansları JPEG siliyor. Seçtiğim bant JPEG Q=60'ta da okunuyor, orta bant okunamıyor."
 
 **"Neden DWT JPEG'de kötü?"** "JPEG 8x8 DCT bloklarıyla çalışıyor; Haar dalgacık bantları bu bloklarla örtüşmediği için niceleme hatası verinin olduğu katsayılara doğrudan düşüyor. Buna karşılık DWT tuz-biber gürültüsünde %98 ile en iyisi, çünkü 2. seviye katsayı 4x4'lük bölgenin ortalaması gibi davranıyor."
 
-**"Tüm sonuçlar nerede?"** `sonuclar\h6_saldirilar.png` (14 işlem x 4 yöntem ısı haritası), `KILAVUZ.md` bölüm 7.
+**"Tüm sonuçlar nerede?"** `sonuclar/h6_saldirilar.png` (14 işlem x 4 yöntem ısı haritası), `KILAVUZ.md` bölüm 7.
 
 ---
 
@@ -67,8 +90,8 @@ python stego.py coz renkli.png parola dct
 
 | Sorun | Çözüm |
 |---|---|
-| `python` tanınmıyor | `py demo.py` deneyin; olmazsa Python'u "Add to PATH" ile yeniden kurun. |
-| `ModuleNotFoundError` | `pip install -r requirements.txt` komutunu proje klasöründe tekrar çalıştırın. |
-| Pencere açılmıyor / donuyor | `python demo.py --pencere-yok` – görselleri `demo_cikti\` klasörüne kaydeder; dosyaları açıp gösterin. |
-| Türkçe karakterler bozuk | Görüntüyü etkilemez; Windows Terminal kullanırsanız düzelir. |
-| Bilgisayar tamamen çalışmıyor | Hazır görseller depoda: `sonuclar\demo\` (aynı demonun önceden alınmış çıktıları). |
+| `command not found: python` | Ortam açık değil: `source .venv/bin/activate` yazın (ya da `python3 demo.py` kullanın). |
+| `ModuleNotFoundError` | Ortamı açıp `pip install -r requirements.txt` komutunu proje klasöründe tekrar çalıştırın. |
+| `error: externally-managed-environment` | Sanal ortam kurulmadan pip çalıştırılmış: 4. adımdaki `python3 -m venv .venv` ve `source .venv/bin/activate` komutlarını uygulayın. |
+| Pencere açılmıyor / Dock'ta zıplayan Python simgesi | Dock'taki Python simgesine tıklayın; olmazsa `python demo.py --pencere-yok` ile çalıştırıp `open demo_cikti` ile görselleri gösterin. |
+| Bilgisayar tamamen çalışmıyor | Hazır görseller depoda: `sonuclar/demo/` (aynı demonun önceden alınmış çıktıları). |
