@@ -1,0 +1,8 @@
+numpy
+opencv-python
+matplotlib
+pycryptodome
+scikit-image
+scikit-learn
+scipy
+tensorflow-cpu   # yalnızca h6_steganalysis.py için
