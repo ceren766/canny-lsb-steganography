@@ -1,0 +1,21 @@
+işlem,Uzamsal (kenar-LSB) kurtarma (%),DCT-QIM kurtarma (%),DWT-QIM kurtarma (%),Hibrit: Katman 1 kurtarma (%),Hibrit işlenme tespiti doğru (%)
+Saldırı yok,100,100,100,98,100
+Gauss gürültüsü σ=2,0,96,85,91,100
+Tuz-biber %1,0,37,98,41,100
+Ortalama filtre 3x3,0,11,0,11,100
+"Gauss bulanıklaştırma σ=0,8",0,28,0,24,100
+Medyan filtre 3x3,0,20,0,19,100
+Keskinleştirme,0,46,30,50,100
+Histogram eşitleme,0,0,0,0,100
+"Gama 0,9",0,83,94,81,100
+Parlaklık +10,0,96,96,96,100
+JPEG Q=90,0,98,98,98,100
+JPEG Q=75,0,98,19,98,100
+JPEG Q=50,0,6,0,13,100
+Ölçekleme %50 ve geri,0,56,61,59,100
+
+yöntem,PSNR ort (dB),PSNR min (dB),SSIM ort,SSIM min,görüntü
+Uzamsal (kenar-LSB),75.59,69.55,1.0000,1.0000,54
+DCT-QIM,45.82,45.58,0.9898,0.9805,54
+DWT-QIM,45.48,45.12,0.9881,0.9769,54
+Hibrit: Katman 1,45.75,45.45,0.9898,0.9803,54

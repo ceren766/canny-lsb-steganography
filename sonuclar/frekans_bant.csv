@@ -1,0 +1,7 @@
+bant,görüntü,PSNR (dB),JPEG 90,JPEG 75,JPEG 60,JPEG 50
+düşük-orta,lena,45.74,Evet,Evet,Evet,Hayır
+düşük-orta,baboon,45.74,Evet,Evet,Evet,Hayır
+düşük-orta,peppers,45.69,Evet,Evet,Evet,Hayır
+orta,lena,46.75,Evet,Evet,Hayır,Hayır
+orta,baboon,46.70,Evet,Evet,Hayır,Hayır
+orta,peppers,46.72,Evet,Evet,Hayır,Hayır
