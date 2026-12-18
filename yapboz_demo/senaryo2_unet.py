@@ -194,10 +194,14 @@ def main():
     sure = time.time() - t0
     adaylar = ortak.en_iyi_dizilimler(D_y, D_d, len(parcalar), adet=30)
     en_iyi = adaylar[0][1]
-    # örnek: en iyi dizilimdeki ilk yatay komşu çifti
-    ornek = next((en_iyi[k], en_iyi[k + 1]) for k in range(ortak.N - 1)
-                 if k % ortak.SUTUN != ortak.SUTUN - 1 and en_iyi[k] is not None and en_iyi[k + 1] is not None)
-    i_s, j_s = ornek
+    # örnek: boş hücreye (göndermeyen kullanıcının yerine) en yakın yatay komşu çifti
+    br, bc = divmod(en_iyi.index(None), ortak.SUTUN)
+    ciftler = [k for k in range(ortak.N - 1) if k % ortak.SUTUN != ortak.SUTUN - 1
+               and en_iyi[k] is not None and en_iyi[k + 1] is not None]
+    k_s = min(ciftler, key=lambda k: abs(k // ortak.SUTUN - br) + min(abs(k % ortak.SUTUN - bc),
+                                                                         abs(k % ortak.SUTUN + 1 - bc)))
+    i_s, j_s = en_iyi[k_s], en_iyi[k_s + 1]
+    sonlu = D_y[np.isfinite(D_y)]
     t1 = time.perf_counter()
     tahmin = U._sag_tahmin(kenar, [parcalar[i_s]])[0]                 # canlı U-Net çıkarımı
     t_tahmin = (time.perf_counter() - t1) * 1000
@@ -217,7 +221,7 @@ def main():
         return np.hstack([girdi[y0:y0 + W], ayrac, sag])
 
     def ciz2(fig):
-        gs = fig.add_gridspec(2, 5, width_ratios=[0.7, 1, 1, 1, 0.9], height_ratios=[1, 0.42], hspace=0.45)
+        gs = fig.add_gridspec(2, 5, width_ratios=[0.7, 1, 1, 1, 1.05], height_ratios=[1, 0.42], hspace=0.45)
         ax = fig.add_subplot(gs[:, 0])
         _goster(ax, parcalar[i_s], f"{adlar[i_s]}")
         import matplotlib.patches as mp
@@ -238,13 +242,20 @@ def main():
                 ax2.set_xticks([]), ax2.set_yticks([])
         ax = fig.add_subplot(gs[:, 4])
         ax.axis("off")
-        ax.text(0, 0.9, "Bu ekran şimdi hesaplandı:\n\n"
-                        f"KenarNet (U-Net)\n{n_param:,} parametre\n\n"
-                        f"bu kenar için çıkarım:\n{t_tahmin:.0f} ms (CPU)\n\n"
-                        f"5 parçanın tüm kenarları:\n{sure:.1f} sn\n\n"
-                        f"gerçek komşu farkı: {D_y[i_s, j_s]:.3f}\n"
-                        f"yanlış aday farkı:  {D_y[i_s, yanlis]:.3f}".replace(",", "."),
-                va="top", fontsize=11, family="monospace")
+        ax.text(0, 0.98, f"Bu çalıştırma:\nkullanici_{eksik} göndermedi\n\n"
+                         f"boş hücre: {KONUM_ADI[en_iyi.index(None)]}\n"
+                         f"gösterilen kenar: {adlar[i_s]}\n"
+                         f"  -> {adlar[j_s]}\n(boşluğa en yakın çift)\n\n"
+                         f"gerçek komşu farkı: {D_y[i_s, j_s]:.4f}\n"
+                         f"yanlış aday farkı:  {D_y[i_s, yanlis]:.4f}\n\n"
+                         f"{len(adlar)}x{len(adlar)} yatay tablo:\n"
+                         f"  en küçük {sonlu.min():.4f}\n  en büyük {sonlu.max():.4f}\n\n"
+                         "Model (her çalıştırmada aynı):\n"
+                         f"KenarNet {n_param:,} parametre\n\n"
+                         "Süre (makineye göre değişir):\n"
+                         f"bu kenar: {t_tahmin:.0f} ms (CPU)\n"
+                         f"tüm kenarlar: {sure:.1f} sn".replace(",", "."),
+                va="top", fontsize=10, family="monospace")
     G.adim("KenarNet (U-Net) kenarın devamını tahmin ediyor", ciz2,
            "Kırmızı kutudaki kenarı gören U-Net, sağına gelecek 16 sütunu tahmin etti (mavi). Tahmin gerçek "
            "komşuyla (yeşil) örtüşüyor, yanlış adayla (kırmızı) örtüşmüyor; alttaki hata haritaları farkı gösterir.")
@@ -312,13 +323,23 @@ def main():
     d_param = sum(p.numel() for p in doldur.parameters())
     yerlesik[bos] = dolgu
     kurtarilan = ortak.birlestir(yerlesik)
+    # yalnızca gösterim için: göndericideki gerçek parçayla karşılaştırma (alıcı bunu bilmez)
+    gercek = dict(hepsi)[f"kullanici_{eksik}.png"].astype(np.float32)
+    mse = float(np.mean((dolgu.astype(np.float32) - gercek) ** 2))
+    d_psnr = 10 * np.log10(255 ** 2 / max(mse, 1e-9))
+    d_mae = float(np.mean(np.abs(dolgu.astype(np.float32) - gercek)))
 
     def ciz5(fig):
-        _goster(fig.add_subplot(1, 4, 1), (ara["maske"] * 255).astype(np.uint8), "1) maske (boş hücre)")
+        _goster(fig.add_subplot(1, 4, 1), (ara["maske"] * 255).astype(np.uint8),
+                f"1) maske (boş hücre: {KONUM_ADI[bos]})")
         _goster(fig.add_subplot(1, 4, 2), ara["girdi"].astype(np.float32), "2) U-Net girdisi (128x96)")
         _goster(fig.add_subplot(1, 4, 3), ara["cikti"].astype(np.float32),
                 f"3) U-Net çıktısı (şimdi: {t_dolgu:.0f} ms, {d_param / 1e6:.1f} M parametre)", "blue")
         _goster(fig.add_subplot(1, 4, 4), kurtarilan, "4) birleşim (kurtarılan görüntü)")
+        fig.text(0.5, 0.09, f"Bu çalıştırma: kullanici_{eksik} dolduruldu.  Doldurulan parça ile göndericideki "
+                            f"gerçek parça (yalnızca gösterim için):  PSNR {d_psnr:.1f} dB,  ortalama mutlak fark "
+                            f"{d_mae:.1f} gri düzey.  Model boyutu ({d_param / 1e6:.1f} M parametre) sabittir; "
+                            "süre makineye bağlıdır.", ha="center", fontsize=10.5, color="#1E3A8A", wrap=True)
     G.adim("DoldurNet (U-Net) eksik parçayı dolduruyor", ciz5,
            "Doldurulan bölge görüntüyü görsel olarak tamamlar; gizli veri taşımaz (LSB'ler tahmin edilemez).")
 
