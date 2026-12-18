@@ -102,16 +102,18 @@ def veri_parcalari(mesaj: bytes, parola: str):
     return parcalar + [_xor(parcalar)]
 
 
-def gom(gray, mesaj: bytes, parola: str):
-    """Görüntüyü 6 parçaya böler ve her parçaya kendi verisini Canny+LSB ile gömer."""
+def gom(gray, mesaj: bytes, parola: str, bilgi=False):
+    """Görüntüyü 6 parçaya böler ve her parçaya kendi verisini Canny+LSB ile gömer.
+    bilgi=True ise her parçanın gömme bilgisi (eşikler, harita, kullanılan bit, mod) de döner."""
     gray = kirp(gray)
     parcalar = bol(gray)
-    stego = []
+    stego, bilgiler = [], []
     for k, (p, d) in enumerate(zip(parcalar, veri_parcalari(mesaj, parola))):
         bits = bytes_to_bits(build_payload(d))
-        s, _ = embed_bits(p, bits, _konum_parolasi(parola, k))
+        s, info = embed_bits(p, bits, _konum_parolasi(parola, k))
         stego.append(s)
-    return gray, stego
+        bilgiler.append(info)
+    return (gray, stego, bilgiler) if bilgi else (gray, stego)
 
 
 def parca_oku(parca, parola, k):

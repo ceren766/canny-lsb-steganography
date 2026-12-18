@@ -106,7 +106,7 @@ Görüntü: `yapboz_demo/palmiye.png` (kendi fotoğrafım, 768x1024). Mesaj: "Sa
 
 | Adım | Komut | Ekranda ne var | Söyleyeceğiniz (özet) |
 |---|---|---|---|
-| **1** | `python yapboz_demo/hazirla.py` | Konsolda PSNR, 6 parça `yapboz_demo/parcalar/` içinde | "Mesajı şifreleyip 5 parçaya böldüm, 6. parça bunların XOR'u yani yedeği. Görüntüyü 6 parçaya böldüm ve her parçaya kendi Canny haritasıyla LSB gömdüm. Parola parçanın konumuna bağlı; parçaları karıştırıp 6 kişiye dağıttım." |
+| **1** | `python yapboz_demo/hazirla.py` | Konsolda PSNR; ardından "Gönderici: Canny + LSB gömme adımları" penceresi: LSB ön-maskeleme, Gauss, Canny, gömme haritası, değişen pikseller ve parça başına eşik/harita/bit tablosu (kapatmak için tuş ya da tıklama; `--pencere-yok` ile atlanır) | "Mesajı şifreleyip 5 parçaya böldüm, 6. parça bunların XOR'u yani yedeği. Görüntüyü 6 parçaya böldüm ve her parçaya kendi Canny haritasıyla LSB gömdüm. Parola parçanın konumuna bağlı; parçaları karıştırıp 6 kişiye dağıttım." |
 | **2** | `python yapboz_demo/senaryo1_yapboz.py` | 6 karışık parça; tıklayarak yer değiştirme, "Kontrol et" | "Altı kişinin hepsi parçasını gönderdi, yapbozu ben çözüyorum. Yanlış dizilimde AES doğrulaması geçmiyor, mesaj çıkmıyor; doğru dizilimde mesaj görünüyor." |
 | **3** | `python yapboz_demo/senaryo2_unet.py` | Önce 6 parça görünür, hoca göndermeyecek kullanıcının parçasına tıklar; sonra 7 adım; her adım öne gelen ayrı bir pencerede açılır (üstte açıklama, altta görsel), bir tuşa basınca ya da tıklayınca sonraki adım; `f` tam ekran | aşağıdaki tablo |
 
