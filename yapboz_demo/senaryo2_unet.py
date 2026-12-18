@@ -1,0 +1,224 @@
+"""
+SENARYO 2: Bir kullanıcı parçasını göndermeyi unuttu, alıcıda 5 parça var.
+U-Net'in her adımı pencerede sırayla gösterilir (pencerede bir tuşa bas ya da tıkla):
+
+  Adım 1  Gelen 5 parça ve boş kalan yuva
+  Adım 2  KenarNet (U-Net) kenar devamı tahmini: bir parçanın kenarından komşusunu tahmin eder
+  Adım 3  Kenar uyum puanları ve en iyi dizilimler (6 boş yuva x 120 sıra = 720 dizilim)
+  Adım 4  Parçalar yerine oturur; dizilim AES-GCM ile doğrulanır
+  Adım 5  DoldurNet (U-Net) eksik parçayı doldurur: maske -> girdi -> çıktı -> birleşim
+  Adım 6  Gizli mesaj (en sonda)
+
+  python yapboz_demo/senaryo2_unet.py                # rastgele bir kullanıcı unutur
+  python yapboz_demo/senaryo2_unet.py --eksik 4      # kullanici_4 göndermedi
+  python yapboz_demo/senaryo2_unet.py --otomatik     # beklemeden geç, adımları cikti/ klasörüne kaydet
+"""
+
+import argparse
+import os
+import sys
+import time
+
+import cv2
+import numpy as np
+import torch
+
+import ortak
+import unet_model as U
+
+KONUM_ADI = ["sol üst", "orta üst", "sağ üst", "sol alt", "orta alt", "sağ alt"]
+
+
+class Gosterici:
+    def __init__(self, otomatik):
+        import matplotlib
+        if otomatik:
+            matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        self.plt, self.otomatik, self.no = plt, otomatik, 0
+        self.fig = plt.figure("Senaryo 2 - U-Net adım adım", figsize=(13, 7.5))
+        if not otomatik:
+            plt.ion()
+            plt.show(block=False)
+
+    def adim(self, baslik, ciz, aciklama=""):
+        self.no += 1
+        print(f"\n=== Adım {self.no}: {baslik} ===")
+        if aciklama:
+            print(aciklama)
+        self.fig.clf()
+        ciz(self.fig)
+        self.fig.suptitle(f"Adım {self.no}: {baslik}", fontsize=14, fontweight="bold")
+        if aciklama:
+            self.fig.text(0.5, 0.015, aciklama, ha="center", va="bottom", fontsize=10, wrap=True)
+        self.fig.canvas.draw_idle()
+        os.makedirs(ortak.CIKTI_KLASORU, exist_ok=True)
+        self.fig.savefig(os.path.join(ortak.CIKTI_KLASORU, f"2_adim{self.no}.png"), dpi=90)
+        if not self.otomatik:
+            print("(devam etmek için pencerede bir tuşa bas ya da tıkla)")
+            self.plt.pause(0.05)
+            while self.plt.fignum_exists(self.fig.number):
+                if self.fig.waitforbuttonpress(timeout=-1) is not None:
+                    break
+
+    def son(self):
+        if not self.otomatik and self.plt.fignum_exists(self.fig.number):
+            print("Pencereyi kapatınca program biter.")
+            self.plt.ioff()
+            self.plt.show()
+
+
+def _goster(ax, img, baslik="", renk="black"):
+    ax.imshow(img, cmap="gray", vmin=0, vmax=255 if img.dtype == np.uint8 else 1)
+    ax.set_title(baslik, fontsize=9, color=renk)
+    ax.set_xticks([]), ax.set_yticks([])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--eksik", type=int, default=None, help="parçasını göndermeyen kullanıcı (1-6)")
+    ap.add_argument("--parola", default=ortak.VARSAYILAN_PAROLA)
+    ap.add_argument("--otomatik", "--gosterme", action="store_true")
+    a = ap.parse_args()
+
+    k_yol, d_yol = U.model_yollari(ortak.MODEL_KLASORU)
+    if not (os.path.exists(k_yol) and os.path.exists(d_yol)):
+        sys.exit("Model dosyaları yok. Önce: python yapboz_demo/egit.py")
+    hepsi = ortak.parcalari_yukle()
+    if len(hepsi) != ortak.N:
+        sys.exit("Önce: python yapboz_demo/hazirla.py")
+    eksik = a.eksik or int(np.random.default_rng().integers(1, ortak.N + 1))
+    gelen = [(ad, g) for ad, g in hepsi if ad != f"kullanici_{eksik}.png"]
+    adlar = [ad.replace(".png", "") for ad, _ in gelen]
+    parcalar = [g for _, g in gelen]
+    ph, pw = parcalar[0].shape
+    G = Gosterici(a.otomatik)
+
+    # ---- Adım 1 -----------------------------------------------------------
+    def ciz1(fig):
+        for i, (ad, g) in enumerate(zip(adlar, parcalar)):
+            _goster(fig.add_subplot(1, 6, i + 1), g, ad)
+        ax = fig.add_subplot(1, 6, 6)
+        ax.imshow(np.full((ph, pw), 235, np.uint8), cmap="gray", vmin=0, vmax=255)
+        ax.text(pw / 2, ph / 2, f"kullanici_{eksik}\nGÖNDERMEDİ", ha="center", va="center", color="red")
+        ax.set_xticks([]), ax.set_yticks([])
+    G.adim("Alıcıya 5 parça ulaştı", ciz1,
+           f"kullanici_{eksik} parçasını göndermedi. Parçaların yeri bilinmiyor; dosya adı yer bilgisi taşımaz.")
+
+    # ---- Adım 2: kenar devamı tahmini ---------------------------------------
+    kenar = U.yukle(k_yol, U.kenar_modeli)
+    t0 = time.time()
+    D_y, D_d = U.uyumsuzluk_matrisleri(kenar, parcalar)
+    sure = time.time() - t0
+    adaylar = ortak.en_iyi_dizilimler(D_y, D_d, len(parcalar), adet=30)
+    en_iyi = adaylar[0][1]
+    # örnek: en iyi dizilimdeki ilk yatay komşu çifti
+    ornek = next((en_iyi[k], en_iyi[k + 1]) for k in range(ortak.N - 1)
+                 if k % ortak.SUTUN != ortak.SUTUN - 1 and en_iyi[k] is not None and en_iyi[k + 1] is not None)
+    i_s, j_s = ornek
+    tahmin = U._sag_tahmin(kenar, [parcalar[i_s]])[0]
+    satir = np.where(np.isfinite(D_y[i_s]), D_y[i_s], -1.0)
+    yanlis = int(np.argmax(satir))                     # en uyumsuz aday
+
+    def ciz2(fig):
+        gs = fig.add_gridspec(1, 5, width_ratios=[1, 0.25, 0.25, 0.25, 0.25])
+        _goster(fig.add_subplot(gs[0]), parcalar[i_s], f"{adlar[i_s]} (sağ kenarı)")
+        _goster(fig.add_subplot(gs[1]), parcalar[i_s][:, -U.KENAR_BAGLAM:], "girdi:\nsağ 32 sütun")
+        _goster(fig.add_subplot(gs[2]), (tahmin * 255).astype(np.uint8), "U-Net tahmini:\nsonraki 16 sütun",
+                "blue")
+        _goster(fig.add_subplot(gs[3]), parcalar[j_s][:, :U.KENAR_TAHMIN],
+                f"{adlar[j_s]}\nsol kenarı\nfark {D_y[i_s, j_s]:.3f}", "green")
+        _goster(fig.add_subplot(gs[4]), parcalar[yanlis][:, :U.KENAR_TAHMIN],
+                f"{adlar[yanlis]}\nsol kenarı\nfark {D_y[i_s, yanlis]:.3f}", "red")
+    G.adim("KenarNet (U-Net) kenarın devamını tahmin ediyor", ciz2,
+           "U-Net bir parçanın kenarına bakıp yanına gelecek görüntüyü tahmin eder. Tahmine en yakın "
+           "kenar (küçük fark) gerçek komşudur. Dikey komşuluk için parçalar 90° döndürülür.")
+
+    # ---- Adım 3: uyum puanları ----------------------------------------------
+    def ciz3(fig):
+        for k, (D, t) in enumerate([(D_y, "Yatay uyumsuzluk (satır sola, sütun sağa)"),
+                                    (D_d, "Dikey uyumsuzluk (satır üste, sütun alta)")]):
+            ax = fig.add_subplot(1, 3, k + 1)
+            M = np.where(np.isinf(D), np.nan, D)
+            ax.imshow(M, cmap="viridis_r")
+            ax.set_xticks(range(len(adlar)), [s.replace("kullanici_", "k") for s in adlar])
+            ax.set_yticks(range(len(adlar)), [s.replace("kullanici_", "k") for s in adlar])
+            for r in range(len(adlar)):
+                for c in range(len(adlar)):
+                    if r != c:
+                        ax.text(c, r, f"{D[r, c]:.2f}", ha="center", va="center", fontsize=7, color="white")
+            ax.set_title(t, fontsize=9)
+        ax = fig.add_subplot(1, 3, 3)
+        ax.axis("off")
+        satirlar = [f"{n}. maliyet {m:.4f}  boş: {KONUM_ADI[d.index(None)]}" for n, (m, d) in
+                    enumerate(adaylar[:8], start=1)]
+        ax.text(0, 1, "En uyumlu dizilimler\n(720 dizilim puanlandı, "
+                f"{sure:.1f} sn)\n\n" + "\n".join(satirlar), va="top", family="monospace", fontsize=9)
+    G.adim("Kenar uyum puanları ve en iyi dizilimler", ciz3,
+           "Her dizilimin maliyeti, yan yana/alt alta gelen kenarların ortalama uyumsuzluğudur. "
+           "Liste küçükten büyüğe sıralanır.")
+
+    # ---- Adım 4: yerleştirme + AES doğrulama --------------------------------
+    onbellek, mesaj, secilen, sira = {}, None, None, None
+    for n, (maliyet, diz) in enumerate(adaylar, start=1):
+        m = ortak.coz([None if p is None else parcalar[p] for p in diz], a.parola, onbellek)
+        if m is not None:
+            mesaj, secilen, sira = m, diz, n
+            break
+    if mesaj is None:
+        sys.exit("U-Net'in en iyi 30 dizilimi AES-GCM doğrulamasından geçmedi; mesaj okunamadı.")
+    bos = secilen.index(None)
+    yerlesik = [None if p is None else parcalar[p] for p in secilen]
+    bos_goruntu = ortak.birlestir(yerlesik, bos_deger=235)
+
+    def ciz4(fig):
+        ax = fig.add_subplot(1, 2, 1)
+        _goster(ax, bos_goruntu, "U-Net'in yerleştirmesi")
+        for k, p in enumerate(secilen):
+            r, c = divmod(k, ortak.SUTUN)
+            ad = "BOŞ" if p is None else adlar[p].replace("kullanici_", "k")
+            ax.text(c * pw + 8, r * ph + 30, ad, color="yellow" if p is not None else "red", fontsize=10,
+                    bbox=dict(facecolor="black", alpha=0.6, pad=2))
+        ax = fig.add_subplot(1, 2, 2)
+        ax.axis("off")
+        ax.text(0, 0.8, f"Dizilim U-Net sıralamasında {sira}. sırada.\n\n"
+                        f"Her parça bulunduğu konumun parolasıyla okundu.\n"
+                        f"Boş konum: {KONUM_ADI[bos]}\n\n"
+                        "AES-GCM doğrulaması: GEÇTİ\n(yanlış dizilimde etiket tutmaz, mesaj çıkmaz)",
+                va="top", fontsize=11)
+    G.adim("Parçalar yerine oturdu ve dizilim doğrulandı", ciz4,
+           "Eksik parçanın verisi diğer 5 parçadaki XOR yedeğinden hesaplanır.")
+
+    # ---- Adım 5: dolgu --------------------------------------------------------
+    doldur = U.yukle(d_yol, U.doldur_modeli)
+    dolgu, ara = U.eksigi_doldur(doldur, bos_goruntu, bos, ph, pw, ara=True)
+    yerlesik[bos] = dolgu
+    kurtarilan = ortak.birlestir(yerlesik)
+
+    def ciz5(fig):
+        _goster(fig.add_subplot(1, 4, 1), (ara["maske"] * 255).astype(np.uint8), "1) maske (boş hücre)")
+        _goster(fig.add_subplot(1, 4, 2), ara["girdi"].astype(np.float32), "2) U-Net girdisi (128x96)")
+        _goster(fig.add_subplot(1, 4, 3), ara["cikti"].astype(np.float32), "3) U-Net çıktısı")
+        _goster(fig.add_subplot(1, 4, 4), kurtarilan, "4) birleşim (kurtarılan görüntü)")
+    G.adim("DoldurNet (U-Net) eksik parçayı dolduruyor", ciz5,
+           "Doldurulan bölge görüntüyü görsel olarak tamamlar; gizli veri taşımaz (LSB'ler tahmin edilemez).")
+
+    # ---- Adım 6: mesaj --------------------------------------------------------
+    def ciz6(fig):
+        _goster(fig.add_subplot(1, 2, 1), kurtarilan, "kurtarılan görüntü")
+        ax = fig.add_subplot(1, 2, 2)
+        ax.axis("off")
+        ax.text(0.5, 0.5, "GİZLİ MESAJ\n\n" + mesaj.decode("utf-8"), ha="center", va="center",
+                fontsize=15, color="green", wrap=True)
+    G.adim("Gizli mesaj", ciz6)
+    print(f"\nGİZLİ MESAJ: {mesaj.decode('utf-8')}")
+
+    cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_yerlestirme.png"), bos_goruntu)
+    cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_kurtarilan.png"), kurtarilan)
+    print(f"Adım görselleri kaydedildi -> {ortak.CIKTI_KLASORU}/2_adim1..6.png")
+    G.son()
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(max(1, os.cpu_count() or 1))
+    main()

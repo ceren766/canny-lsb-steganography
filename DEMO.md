@@ -95,3 +95,30 @@ python stego.py coz renkli.png parola dct
 | `error: externally-managed-environment` | Sanal ortam kurulmadan pip çalıştırılmış: 4. adımdaki `python3 -m venv .venv` ve `source .venv/bin/activate` komutlarını uygulayın. |
 | Pencere açılmıyor / Dock'ta zıplayan Python simgesi | Dock'taki Python simgesine tıklayın; olmazsa `python demo.py --pencere-yok` ile çalıştırıp `open demo_cikti` ile görselleri gösterin. |
 | Bilgisayar tamamen çalışmıyor | Hazır görseller depoda: `sonuclar/demo/` (aynı demonun önceden alınmış çıktıları). |
+
+---
+
+## 5. Ek: 6 parçalı yapboz demosu (U-Net)
+
+Görüntü: `yapboz_demo/palmiye.png` (kendi fotoğrafım, 768x1024). Mesaj: "Samsun Universitesi YZM209 - yapboz demosu", parola: `yapboz-6`.
+
+**Kurulum (bir kez):** `pip install -r yapboz_demo/requirements.txt` (PyTorch ekler; eğitilmiş modeller depoda hazır, eğitim gerekmez).
+
+| Adım | Komut | Ekranda ne var | Söyleyeceğiniz (özet) |
+|---|---|---|---|
+| **1** | `python yapboz_demo/hazirla.py` | Konsolda PSNR, 6 parça `yapboz_demo/parcalar/` içinde | "Mesajı şifreleyip 5 parçaya böldüm, 6. parça bunların XOR'u yani yedeği. Görüntüyü 6 parçaya böldüm ve her parçaya kendi Canny haritasıyla LSB gömdüm. Parola parçanın konumuna bağlı; parçaları karıştırıp 6 kişiye dağıttım." |
+| **2** | `python yapboz_demo/senaryo1_yapboz.py` | 6 karışık parça; tıklayarak yer değiştirme, "Kontrol et" | "Altı kişinin hepsi parçasını gönderdi, yapbozu ben çözüyorum. Yanlış dizilimde AES doğrulaması geçmiyor, mesaj çıkmıyor; doğru dizilimde mesaj görünüyor." |
+| **3** | `python yapboz_demo/senaryo2_unet.py --eksik 4` | 6 adım; her adımda pencerede bir tuşa basılır | aşağıdaki tablo |
+
+Senaryo 2 adımları:
+
+| Adım | Ekranda ne var | Söyleyeceğiniz (özet) |
+|---|---|---|
+| 1 | Gelen 5 parça, "kullanici_4 GÖNDERMEDİ" | "Bir kişi parçasını göndermeyi unuttu. Parçaların yeri de bilinmiyor." |
+| 2 | Bir parçanın sağ kenarı, U-Net'in tahmini, doğru ve yanlış aday | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
+| 3 | Yatay/dikey uyumsuzluk tabloları, en iyi dizilimler | "Boş yuva için 6, parçalar için 120 sıra: 720 dizilimi puanladım, en uyumlusu en üstte." |
+| 4 | Parçalar yerinde, AES-GCM: GEÇTİ | "Her parçayı bulunduğu konumun parolasıyla okuyorum. Dizilim yanlış olsaydı AES etiketi tutmazdı." |
+| 5 | Maske, U-Net girdisi, çıktısı, birleşim | "DoldurNet ikinci bir U-Net; boş hücreyi dolduruyor. Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
+| 6 | Gizli mesaj | "Beş parçayla mesaj okundu." |
+
+`--eksik` verilmezse rastgele bir kullanıcı eksik kalır. Adım görselleri `yapboz_demo/cikti/` klasörüne kaydedilir. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.
