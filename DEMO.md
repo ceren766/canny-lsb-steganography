@@ -108,7 +108,7 @@ Görüntü: `yapboz_demo/palmiye.png` (kendi fotoğrafım, 768x1024). Mesaj: "Sa
 |---|---|---|---|
 | **1** | `python yapboz_demo/hazirla.py` | Konsolda PSNR, 6 parça `yapboz_demo/parcalar/` içinde | "Mesajı şifreleyip 5 parçaya böldüm, 6. parça bunların XOR'u yani yedeği. Görüntüyü 6 parçaya böldüm ve her parçaya kendi Canny haritasıyla LSB gömdüm. Parola parçanın konumuna bağlı; parçaları karıştırıp 6 kişiye dağıttım." |
 | **2** | `python yapboz_demo/senaryo1_yapboz.py` | 6 karışık parça; tıklayarak yer değiştirme, "Kontrol et" | "Altı kişinin hepsi parçasını gönderdi, yapbozu ben çözüyorum. Yanlış dizilimde AES doğrulaması geçmiyor, mesaj çıkmıyor; doğru dizilimde mesaj görünüyor." |
-| **3** | `python yapboz_demo/senaryo2_unet.py` | Önce 6 parça görünür, hoca göndermeyecek kullanıcının parçasına tıklar; sonra 6 adım; her adım öne gelen ayrı bir pencerede açılır (üstte açıklama, altta görsel), bir tuşa basınca ya da tıklayınca sonraki adım; `f` tam ekran | aşağıdaki tablo |
+| **3** | `python yapboz_demo/senaryo2_unet.py` | Önce 6 parça görünür, hoca göndermeyecek kullanıcının parçasına tıklar; sonra 7 adım; her adım öne gelen ayrı bir pencerede açılır (üstte açıklama, altta görsel), bir tuşa basınca ya da tıklayınca sonraki adım; `f` tam ekran | aşağıdaki tablo |
 
 Senaryo 2 adımları:
 
@@ -116,10 +116,11 @@ Senaryo 2 adımları:
 |---|---|---|
 | Başlangıç | 6 kullanıcının karışık parçaları; tıklanan parça kırmızı X ve "GÖNDERMEDİ" ile işaretlenir | "Hocam, hangi kullanıcı parçasını göndermesin? Siz seçin." |
 | 1 | Gelen 5 parça, seçilen kullanıcı GÖNDERMEDİ | "Bir kişi parçasını göndermeyi unuttu. Parçaların yeri de bilinmiyor." |
-| 2 | Kenarın yakın görüntüsü: U-Net'in tahmini, gerçek komşu ve yanlış aday yan yana; hata haritaları, parametre sayısı ve çıkarım süresi | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
-| 3 | Yatay/dikey uyumsuzluk tabloları, en iyi dizilimler | "Boş yuva için 6, parçalar için 120 sıra: 720 dizilimi puanladım, en uyumlusu en üstte." |
-| 4 | Parçalar yerinde, AES-GCM: GEÇTİ | "Her parçayı bulunduğu konumun parolasıyla okuyorum. Dizilim yanlış olsaydı AES etiketi tutmazdı." |
-| 5 | Maske, U-Net girdisi, çıktısı, birleşim | "DoldurNet ikinci bir U-Net; boş hücreyi dolduruyor. Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
-| 6 | Gizli mesaj | "Beş parçayla mesaj okundu." |
+| 2 | U şeması (gerçek modelden çizilir: katman boyutları, parametreler, atlamalı bağlantılar) ve bu girdinin ara katman özellik haritaları | "Kullandığım U-Net bu: kodlayıcı görüntüyü küçültüp özellik çıkarıyor, çözücü büyütüyor, atlamalı bağlantılar ayrıntıyı taşıyor. Alttaki haritalar şu an seçtiğiniz girdiden hesaplandı. Kod: `yapboz_demo/unet_model.py`, `class UNet` satır 38-61." |
+| 3 | Kenarın yakın görüntüsü: U-Net'in tahmini, gerçek komşu ve yanlış aday yan yana; hata haritaları, parametre sayısı ve çıkarım süresi | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
+| 4 | Yatay/dikey uyumsuzluk tabloları, en iyi dizilimler | "Boş yuva için 6, parçalar için 120 sıra: 720 dizilimi puanladım, en uyumlusu en üstte." |
+| 5 | Parçalar yerinde, AES-GCM: GEÇTİ | "Her parçayı bulunduğu konumun parolasıyla okuyorum. Dizilim yanlış olsaydı AES etiketi tutmazdı." |
+| 6 | Maske, U-Net girdisi, çıktısı, birleşim | "DoldurNet ikinci bir U-Net; boş hücreyi dolduruyor. Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
+| 7 | Gizli mesaj | "Beş parçayla mesaj okundu." |
 
-`--eksik` verilmezse program başta 6 parçayı bir pencerede gösterir; hoca bir parçaya tıklar (ya da 1-6 tuşuna basar), parça "GÖNDERMEDİ" diye işaretlenir ve akış başlar. Böylece hocaya seçtirip her şeyin o anda hesaplandığını gösterebilirsiniz (Adım 2 ve 5'te U-Net'in çıkarım süresi ekrana yazılır). Seçim ekranı `2_adim0_secim.png`, adım görselleri `2_adim1..6.png` olarak `yapboz_demo/cikti/` klasörüne kaydedilir. `--eksik 4` ile seçim ekranı atlanır. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.
+`--eksik` verilmezse program başta 6 parçayı bir pencerede gösterir; hoca bir parçaya tıklar (ya da 1-6 tuşuna basar), parça "GÖNDERMEDİ" diye işaretlenir ve akış başlar. Böylece hocaya seçtirip her şeyin o anda hesaplandığını gösterebilirsiniz (Adım 3 ve 6'da U-Net'in çıkarım süresi ekrana yazılır). Seçim ekranı `2_adim0_secim.png`, adım görselleri `2_adim1..7.png` olarak `yapboz_demo/cikti/` klasörüne kaydedilir. `--eksik 4` ile seçim ekranı atlanır. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.

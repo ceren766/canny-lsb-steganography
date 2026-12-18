@@ -3,11 +3,12 @@ SENARYO 2: Bir kullanıcı parçasını göndermeyi unuttu, alıcıda 5 parça v
 U-Net'in her adımı pencerede sırayla gösterilir (pencerede bir tuşa bas ya da tıkla):
 
   Adım 1  Gelen 5 parça ve boş kalan yuva
-  Adım 2  KenarNet (U-Net) kenar devamı tahmini: bir parçanın kenarından komşusunu tahmin eder
-  Adım 3  Kenar uyum puanları ve en iyi dizilimler (6 boş yuva x 120 sıra = 720 dizilim)
-  Adım 4  Parçalar yerine oturur; dizilim AES-GCM ile doğrulanır
-  Adım 5  DoldurNet (U-Net) eksik parçayı doldurur: maske -> girdi -> çıktı -> birleşim
-  Adım 6  Gizli mesaj (en sonda)
+  Adım 2  U-Net mimarisi (gerçek modelden çizilir) ve bu girdinin ara katman çıktıları
+  Adım 3  KenarNet (U-Net) kenar devamı tahmini: bir parçanın kenarından komşusunu tahmin eder
+  Adım 4  Kenar uyum puanları ve en iyi dizilimler (6 boş yuva x 120 sıra = 720 dizilim)
+  Adım 5  Parçalar yerine oturur; dizilim AES-GCM ile doğrulanır
+  Adım 6  DoldurNet (U-Net) eksik parçayı doldurur: maske -> girdi -> çıktı -> birleşim
+  Adım 7  Gizli mesaj (en sonda)
 
   python yapboz_demo/senaryo2_unet.py                # 6 parçayı gösterir, göndermeyeni tıklayarak seçersiniz
   python yapboz_demo/senaryo2_unet.py --eksik 4      # kullanici_4 göndermedi
@@ -29,6 +30,7 @@ import torch
 import ortak
 import unet_model as U
 
+TOPLAM = 7
 KONUM_ADI = ["sol üst", "orta üst", "sağ üst", "sol alt", "orta alt", "sağ alt"]
 
 
@@ -49,11 +51,11 @@ class Gosterici:
 
     def adim(self, baslik, ciz, aciklama=""):
         self.no += 1
-        print(f"Adım {self.no}/6: {baslik}", flush=True)
+        print(f"Adım {self.no}/{TOPLAM}: {baslik}", flush=True)
         plt = self.plt
-        fig = plt.figure(f"Senaryo 2 - Adım {self.no}/6", figsize=(14, 8.6))
+        fig = plt.figure(f"Senaryo 2 - Adım {self.no}/{TOPLAM}", figsize=(14, 8.6))
         fig.subplots_adjust(top=0.76, bottom=0.08, left=0.04, right=0.98)
-        fig.text(0.5, 0.965, f"Adım {self.no}/6: {baslik}", ha="center", va="top",
+        fig.text(0.5, 0.965, f"Adım {self.no}/{TOPLAM}: {baslik}", ha="center", va="top",
                  fontsize=17, fontweight="bold", color="#1E3A8A")
         if aciklama:
             fig.text(0.5, 0.905, aciklama, ha="center", va="top", fontsize=12, wrap=True)
@@ -93,6 +95,81 @@ def _goster(ax, img, baslik="", renk="black"):
     ax.imshow(img, cmap="gray", vmin=0, vmax=255 if img.dtype == np.uint8 else 1)
     ax.set_title(baslik, fontsize=9, color=renk)
     ax.set_xticks([]), ax.set_yticks([])
+
+
+def katman_ciktilari(model, x):
+    """Modeli x üzerinde çalıştırır; her bloğun çıktısını (ad, tensör) olarak döndürür (canlı)."""
+    kayit = []
+    kancalar = []
+    D = len(model.enc)
+    for i, e in enumerate(model.enc):
+        kancalar.append(e.register_forward_hook(lambda m, g, c, i=i: kayit.append((f"kodlayıcı {i + 1}", c))))
+    kancalar.append(model.dar.register_forward_hook(lambda m, g, c: kayit.append(("darboğaz", c))))
+    for j, d in enumerate(model.dec):
+        kancalar.append(d.register_forward_hook(
+            lambda m, g, c, j=j: kayit.append((f"çözücü {D - j}", c))))
+    with torch.no_grad():
+        y = model(x)
+    for k in kancalar:
+        k.remove()
+    return kayit, y
+
+
+def mimari_ciz(ax, model, kayit, giris_sekli, cikis_sekli):
+    """Modelin katmanlarından U şeması çizer: kutular gerçek tensör boyutlarını ve parametreleri gösterir."""
+    import matplotlib.patches as mp
+    D = len(model.enc)
+    boy = {ad: tuple(t.shape[1:]) for ad, t in kayit}
+    param = lambda m: sum(p.numel() for p in m.parameters())
+    kutular = {}
+
+    SX, SY, BW, BH = 1.45, 1.0, 1.2, 0.78     # yatay/dikey aralık, kutu eni/boyu
+
+    def kutu(ad, x, y, metin, renk):
+        x, y = x * SX, y * SY
+        ax.add_patch(mp.FancyBboxPatch((x - BW / 2, y - BH / 2), BW, BH, boxstyle="round,pad=0.02",
+                                       fc=renk, ec="#1E293B", lw=1.2))
+        ax.text(x, y, metin, ha="center", va="center", fontsize=8.5, family="monospace")
+        kutular[ad] = (x, y)
+
+    def ok(a, b, **kw):
+        ax.annotate("", xy=b, xytext=a, arrowprops=dict(arrowstyle="->", lw=1.4, **kw))
+
+    sekil = lambda t: "x".join(str(v) for v in t)
+    kutu("girdi", -1.1, 0, f"girdi\n{sekil(giris_sekli)}", "#E5E7EB")
+    for i in range(D):
+        ad = f"kodlayıcı {i + 1}"
+        kutu(ad, i, -i, f"{ad}\n{sekil(boy[ad])}\n{param(model.enc[i]):,} p".replace(",", "."), "#BFDBFE")
+    kutu("darboğaz", D, -D, f"darboğaz\n{sekil(boy['darboğaz'])}\n{param(model.dar):,} p".replace(",", "."),
+         "#FDE68A")
+    for j in range(D):
+        i = D - 1 - j
+        ad = f"çözücü {i + 1}"
+        p_ = param(model.dec[j]) + param(model.up[j])
+        kutu(ad, 2 * D - i, -i, f"{ad}\n{sekil(boy[ad])}\n{p_:,} p".replace(",", "."), "#BBF7D0")
+    kutu("çıktı", 2 * D + 1.1, 0, f"çıktı\n{sekil(cikis_sekli)}", "#E5E7EB")
+    g, c_ = kutular["girdi"], kutular["çıktı"]
+    ok((g[0] + BW / 2, 0), (kutular["kodlayıcı 1"][0] - BW / 2, 0))
+    ok((kutular["çözücü 1"][0] + BW / 2, 0), (c_[0] - BW / 2, 0))
+    for i in range(D):
+        a = kutular[f"kodlayıcı {i + 1}"]
+        b = kutular[f"kodlayıcı {i + 2}"] if i + 1 < D else kutular["darboğaz"]
+        ok((a[0] + 0.2, a[1] - BH / 2), (b[0] - 0.2, b[1] + BH / 2), color="#1D4ED8")
+        c = kutular[f"çözücü {i + 1}"]
+        ust = kutular[f"çözücü {i + 2}"] if i + 1 < D else kutular["darboğaz"]
+        ok((ust[0] + 0.2, ust[1] + BH / 2), (c[0] - 0.2, c[1] - BH / 2), color="#15803D")
+        ok((a[0] + BW / 2, a[1]), (c[0] - BW / 2, c[1]), color="gray", ls="--")
+    ust = kutular["kodlayıcı 1"]
+    ax.text(D * SX, ust[1] + 0.08, "atlamalı bağlantılar (kodlayıcı çıktısı çözücüye eklenir)", ha="center",
+            va="bottom", fontsize=8, color="gray")
+    ax.text(D * SX / 2 - 0.5, -D * SY / 2 - 0.3, "maks. havuzlama\n(yarıya indir)", ha="right", fontsize=8.5,
+            color="#1D4ED8")
+    ax.text(1.5 * D * SX + 0.5, -D * SY / 2 - 0.3, "ters evrişim\n(2 kat büyüt)", ha="left", fontsize=8.5,
+            color="#15803D")
+    ax.set_xlim(-1.1 * SX - BW / 2 - 2.2, (2 * D + 1.1) * SX + BW / 2 + 2.2)
+    ax.set_ylim(-D * SY - BH / 2 - 0.1, BH / 2 + 0.35)
+    ax.set_aspect("equal")
+    ax.axis("off")
 
 
 def eksik_sec(hepsi):
@@ -187,7 +264,7 @@ def main():
     G.adim("Alıcıya 5 parça ulaştı", ciz1,
            f"kullanici_{eksik} parçasını göndermedi. Parçaların yeri bilinmiyor; dosya adı yer bilgisi taşımaz.")
 
-    # ---- Adım 2: kenar devamı tahmini ---------------------------------------
+    # ---- Adım 3: kenar devamı tahmini ---------------------------------------
     kenar = U.yukle(k_yol, U.kenar_modeli)
     t0 = time.time()
     D_y, D_d = U.uyumsuzluk_matrisleri(kenar, parcalar)
@@ -219,6 +296,42 @@ def main():
 
     def yan_yana(sag):
         return np.hstack([girdi[y0:y0 + W], ayrac, sag])
+
+    # ---- Adım 2: U-Net mimarisi + bu girdinin ara katman çıktıları -------------
+    y_m = min(ph - U.KENAR_H, y0 + 32)
+    x_m = U._kenar_girdisi(girdi[None, y_m:y_m + U.KENAR_H])
+    kayit, y_cikti = katman_ciktilari(kenar, x_m)
+    d_toplam = sum(p.numel() for p in U.doldur_modeli().parameters())
+
+    def ciz_mimari(fig):
+        gs = fig.add_gridspec(2, 8, height_ratios=[1.5, 1], hspace=0.3, wspace=0.25)
+        ax = fig.add_subplot(gs[0, :])
+        mimari_ciz(ax, kenar, kayit, tuple(x_m.shape[1:]), tuple(y_cikti.shape[1:]))
+        nokta = lambda n: f"{n:,}".replace(",", ".")
+        x0, x1 = ax.get_xlim()
+        y_alt = ax.get_ylim()[0]
+        ax.text(x0, y_alt + 0.05, f"KenarNet: {nokta(n_param)} parametre\n(derinlik {len(kenar.enc)}, taban 16 kanal)\n"
+                                  f"DoldurNet: aynı UNet sınıfı,\nderinlik 4, {nokta(d_toplam)} parametre",
+                va="bottom", ha="left", fontsize=9.5, family="monospace")
+        ax.text(x1, y_alt + 0.05, "Kod: yapboz_demo/unet_model.py\nclass UNet: satır 38-61\n"
+                                  "kenar_modeli / doldur_modeli:\nsatır 64-69",
+                va="bottom", ha="right", fontsize=9.5, family="monospace")
+        paneller = [("girdi (kenar)", x_m[0, 0].numpy())]
+        for ad, t in kayit:
+            a = t[0].numpy()
+            k = int(np.argmax(a.reshape(a.shape[0], -1).std(1)))      # en etkin kanal
+            paneller.append((f"{ad}\n{a.shape[0]} kanal, k{k}", a[k]))
+        paneller.append(("çıktı (tahmin)", y_cikti[0, 0].numpy()))
+        sec = paneller if len(paneller) <= 8 else paneller[:6] + paneller[-2:]   # girdi, kodlayıcılar, darboğaz, ..., çıktı
+        for c, (t, img) in enumerate(sec):
+            ax = fig.add_subplot(gs[1, c])
+            ax.imshow(img, cmap="gray" if c in (0, len(sec) - 1) else "magma", aspect="auto",
+                      interpolation="nearest")
+            ax.set_title(t, fontsize=8.5)
+            ax.set_xticks([]), ax.set_yticks([])
+    G.adim("U-Net mimarisi ve bu girdinin ara katman çıktıları", ciz_mimari,
+           f"Şema yüklenen modelden çizildi; boyutlar {adlar[i_s]} kenarı modelden geçerken ölçüldü. "
+           "Alt sıra: bu girdi için her katmanın en etkin özellik haritası (şimdi hesaplandı).")
 
     def ciz2(fig):
         gs = fig.add_gridspec(2, 5, width_ratios=[0.7, 1, 1, 1, 1.05], height_ratios=[1, 0.42], hspace=0.45)
@@ -260,7 +373,7 @@ def main():
            "Kırmızı kutudaki kenarı gören U-Net, sağına gelecek 16 sütunu tahmin etti (mavi). Tahmin gerçek "
            "komşuyla (yeşil) örtüşüyor, yanlış adayla (kırmızı) örtüşmüyor; alttaki hata haritaları farkı gösterir.")
 
-    # ---- Adım 3: uyum puanları ----------------------------------------------
+    # ---- Adım 4: uyum puanları ----------------------------------------------
     def ciz3(fig):
         for k, (D, t) in enumerate([(D_y, "Yatay uyumsuzluk (satır sola, sütun sağa)"),
                                     (D_d, "Dikey uyumsuzluk (satır üste, sütun alta)")]):
@@ -284,7 +397,7 @@ def main():
            "Her dizilimin maliyeti, yan yana/alt alta gelen kenarların ortalama uyumsuzluğudur. "
            "Liste küçükten büyüğe sıralanır.")
 
-    # ---- Adım 4: yerleştirme + AES doğrulama --------------------------------
+    # ---- Adım 5: yerleştirme + AES doğrulama --------------------------------
     onbellek, mesaj, secilen, sira = {}, None, None, None
     for n, (maliyet, diz) in enumerate(adaylar, start=1):
         m = ortak.coz([None if p is None else parcalar[p] for p in diz], a.parola, onbellek)
@@ -315,7 +428,7 @@ def main():
     G.adim("Parçalar yerine oturdu ve dizilim doğrulandı", ciz4,
            "Eksik parçanın verisi diğer 5 parçadaki XOR yedeğinden hesaplanır.")
 
-    # ---- Adım 5: dolgu --------------------------------------------------------
+    # ---- Adım 6: dolgu --------------------------------------------------------
     doldur = U.yukle(d_yol, U.doldur_modeli)
     t1 = time.perf_counter()
     dolgu, ara = U.eksigi_doldur(doldur, bos_goruntu, bos, ph, pw, ara=True)   # canlı U-Net çıkarımı
@@ -343,7 +456,7 @@ def main():
     G.adim("DoldurNet (U-Net) eksik parçayı dolduruyor", ciz5,
            "Doldurulan bölge görüntüyü görsel olarak tamamlar; gizli veri taşımaz (LSB'ler tahmin edilemez).")
 
-    # ---- Adım 6: mesaj --------------------------------------------------------
+    # ---- Adım 7: mesaj --------------------------------------------------------
     def ciz6(fig):
         _goster(fig.add_subplot(1, 2, 1), kurtarilan, "kurtarılan görüntü")
         ax = fig.add_subplot(1, 2, 2)
@@ -355,7 +468,7 @@ def main():
 
     cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_yerlestirme.png"), bos_goruntu)
     cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_kurtarilan.png"), kurtarilan)
-    print(f"Adım görselleri kaydedildi -> {ortak.CIKTI_KLASORU}/2_adim1..6.png")
+    print(f"Adım görselleri kaydedildi -> {ortak.CIKTI_KLASORU}/2_adim1..{TOPLAM}.png")
     G.son()
 
 
