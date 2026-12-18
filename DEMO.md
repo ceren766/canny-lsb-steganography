@@ -115,10 +115,10 @@ Senaryo 2 adımları:
 | Adım | Ekranda ne var | Söyleyeceğiniz (özet) |
 |---|---|---|
 | 1 | Gelen 5 parça, "kullanici_4 GÖNDERMEDİ" | "Bir kişi parçasını göndermeyi unuttu. Parçaların yeri de bilinmiyor." |
-| 2 | Bir parçanın sağ kenarı, U-Net'in tahmini, doğru ve yanlış aday | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
+| 2 | Kenarın yakın görüntüsü: U-Net'in tahmini, gerçek komşu ve yanlış aday yan yana; hata haritaları, parametre sayısı ve çıkarım süresi | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
 | 3 | Yatay/dikey uyumsuzluk tabloları, en iyi dizilimler | "Boş yuva için 6, parçalar için 120 sıra: 720 dizilimi puanladım, en uyumlusu en üstte." |
 | 4 | Parçalar yerinde, AES-GCM: GEÇTİ | "Her parçayı bulunduğu konumun parolasıyla okuyorum. Dizilim yanlış olsaydı AES etiketi tutmazdı." |
 | 5 | Maske, U-Net girdisi, çıktısı, birleşim | "DoldurNet ikinci bir U-Net; boş hücreyi dolduruyor. Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
 | 6 | Gizli mesaj | "Beş parçayla mesaj okundu." |
 
-`--eksik` verilmezse rastgele bir kullanıcı eksik kalır. Adım görselleri `yapboz_demo/cikti/` klasörüne kaydedilir. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.
+`--eksik` verilmezse program başta "Hangi kullanıcı parçasını göndermesin? (1-6)" diye sorar; hocaya seçtirip her şeyin o anda hesaplandığını gösterebilirsiniz (Adım 2 ve 5'te U-Net'in çıkarım süresi ekrana yazılır). Adım görselleri `yapboz_demo/cikti/` klasörüne kaydedilir. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.
