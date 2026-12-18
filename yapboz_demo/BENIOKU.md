@@ -57,7 +57,8 @@ Proje klasöründe (`canny-lsb-steganography`), sanal ortam açıkken:
 pip install -r yapboz_demo/requirements.txt   # bir kez (torch, matplotlib)
 python yapboz_demo/hazirla.py           # göm + 6 parçaya böl + karıştır
 python yapboz_demo/senaryo1_yapboz.py   # 6 parça: yapbozu sen çöz
-python yapboz_demo/senaryo2_unet.py --eksik 4   # kullanici_4 göndermedi: U-Net adım adım çözer
+python yapboz_demo/senaryo2_unet.py     # 6 parça görünür, göndermeyeni tıkla: U-Net adım adım çözer
+python yapboz_demo/senaryo2_unet.py --eksik 4   # seçim ekranı olmadan: kullanici_4 göndermedi
 ```
 
 Senaryo 1 penceresi: bir parçaya tıkla, sonra yer değiştireceği parçaya tıkla, en sonda
