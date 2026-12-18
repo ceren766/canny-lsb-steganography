@@ -101,7 +101,7 @@ def eksik_sec(hepsi):
     plt.rcParams["figure.raise_window"] = True
     secim = {"k": None}
     fig = plt.figure("Senaryo 2 - Başlangıç", figsize=(14, 7.4))
-    fig.subplots_adjust(top=0.84, bottom=0.03, left=0.03, right=0.97, wspace=0.08)
+    fig.subplots_adjust(top=0.84, bottom=0.08, left=0.03, right=0.97, wspace=0.08)
     fig.text(0.5, 0.965, "Başlangıç: 6 kullanıcının parçaları", ha="center", va="top",
              fontsize=17, fontweight="bold", color="#1E3A8A")
     fig.text(0.5, 0.905, "Parçalar karışık ve yer bilgisi yok. Parçasını GÖNDERMEYECEK kullanıcıyı seçmek için "
@@ -115,8 +115,6 @@ def eksik_sec(hepsi):
         eksenler.append(ax)
 
     def isaretle(k):
-        if secim["k"] is not None:
-            return
         secim["k"] = k + 1
         ax = eksenler[k]
         h, w = hepsi[k][1].shape
@@ -124,23 +122,31 @@ def eksik_sec(hepsi):
         ax.plot([0, w - 1], [h - 1, 0], color="red", lw=4)
         ax.text(w / 2, h / 2, "GÖNDERMEDİ", ha="center", va="center", color="white", fontsize=12,
                 fontweight="bold", bbox=dict(facecolor="red", alpha=0.85, pad=3))
+        bilgi.set_text(f"kullanici_{k + 1} parçasını göndermedi. Devam: bir tuşa bas ya da tıkla")
+        bilgi.set_color("#B91C1C")
         fig.canvas.draw_idle()
         os.makedirs(ortak.CIKTI_KLASORU, exist_ok=True)
         fig.savefig(os.path.join(ortak.CIKTI_KLASORU, "2_adim0_secim.png"), dpi=110)
-        t = fig.canvas.new_timer(interval=1200)
-        t.single_shot = True
-        t.add_callback(plt.close, fig)
-        t.start()
 
     def tikla(ev):
-        if ev.inaxes in eksenler:
+        if secim["k"] is not None:
+            plt.close(fig)
+        elif ev.inaxes in eksenler:
             isaretle(eksenler.index(ev.inaxes))
 
     def tus(ev):
-        if ev.key in [str(i) for i in range(1, len(hepsi) + 1)]:
+        if secim["k"] is not None:
+            if ev.key not in ("f", "ctrl+f", "cmd+f"):
+                plt.close(fig)
+        elif ev.key in [str(i) for i in range(1, len(hepsi) + 1)]:
             isaretle(int(ev.key) - 1)
+    bilgi = fig.text(0.5, 0.035, "", ha="center", va="center", fontsize=13, fontweight="bold")
     fig.canvas.mpl_connect("button_press_event", tikla)
     fig.canvas.mpl_connect("key_press_event", tus)
+    try:
+        fig.canvas.manager.window.raise_()
+    except Exception:
+        pass
     plt.show()
     return secim["k"]
 
