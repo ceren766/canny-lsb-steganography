@@ -67,7 +67,7 @@ Kendi görselin ve mesajın için:
 `python yapboz_demo/hazirla.py --gorsel resim.png --mesaj "mesajım" --parola sifrem`
 (sonraki komutlara da `--parola sifrem` ekle).
 
-Senaryo 2'de her adımdan sonra pencerede bir tuşa bas (ya da tıkla); mesaj en son adımda görünür.
+Senaryo 2'de her adım öne gelen ayrı bir pencerede açılır: üstte adımın açıklaması, altında görseli. Bir tuşa bas ya da tıkla, sonraki adım açılır; `f` tam ekran. Mesaj en son adımda görünür.
 
 Modelleri yeniden eğitmek istersen (isteğe bağlı, 4 çekirdekli CPU'da yaklaşık 25 dk):
 `python yapboz_demo/egit.py`

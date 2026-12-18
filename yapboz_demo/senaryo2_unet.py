@@ -11,7 +11,10 @@ U-Net'in her adımı pencerede sırayla gösterilir (pencerede bir tuşa bas ya 
 
   python yapboz_demo/senaryo2_unet.py                # rastgele bir kullanıcı unutur
   python yapboz_demo/senaryo2_unet.py --eksik 4      # kullanici_4 göndermedi
-  python yapboz_demo/senaryo2_unet.py --otomatik     # beklemeden geç, adımları cikti/ klasörüne kaydet
+  python yapboz_demo/senaryo2_unet.py --otomatik     # pencere açmadan geç, adımları cikti/ klasörüne kaydet
+
+Her adım öne gelen ayrı bir pencerede açılır: üstte açıklama, altta görsel. Bir tuşa bas ya da
+tıkla -> sonraki adım. 'f' tam ekran.
 """
 
 import argparse
@@ -30,42 +33,60 @@ KONUM_ADI = ["sol üst", "orta üst", "sağ üst", "sol alt", "orta alt", "sağ 
 
 
 class Gosterici:
+    """
+    Her adım için öne gelen yeni bir pencere açar: üstte adım başlığı ve açıklaması, altında
+    o adımın görseli. Bir tuşa basınca ya da tıklayınca pencere kapanır ve sonraki adım açılır.
+    'f' tuşu tam ekranı açar/kapatır. Terminale yalnızca kısa kayıt yazılır.
+    """
+
     def __init__(self, otomatik):
         import matplotlib
         if otomatik:
             matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        plt.rcParams["figure.raise_window"] = True
         self.plt, self.otomatik, self.no = plt, otomatik, 0
-        self.fig = plt.figure("Senaryo 2 - U-Net adım adım", figsize=(13, 7.5))
-        if not otomatik:
-            plt.ion()
-            plt.show(block=False)
 
     def adim(self, baslik, ciz, aciklama=""):
         self.no += 1
-        print(f"\n=== Adım {self.no}: {baslik} ===")
+        print(f"Adım {self.no}/6: {baslik}", flush=True)
+        plt = self.plt
+        fig = plt.figure(f"Senaryo 2 - Adım {self.no}/6", figsize=(14, 8.6))
+        fig.subplots_adjust(top=0.76, bottom=0.08, left=0.04, right=0.98)
+        fig.text(0.5, 0.965, f"Adım {self.no}/6: {baslik}", ha="center", va="top",
+                 fontsize=17, fontweight="bold", color="#1E3A8A")
         if aciklama:
-            print(aciklama)
-        self.fig.clf()
-        ciz(self.fig)
-        self.fig.suptitle(f"Adım {self.no}: {baslik}", fontsize=14, fontweight="bold")
-        if aciklama:
-            self.fig.text(0.5, 0.015, aciklama, ha="center", va="bottom", fontsize=10, wrap=True)
-        self.fig.canvas.draw_idle()
-        os.makedirs(ortak.CIKTI_KLASORU, exist_ok=True)
-        self.fig.savefig(os.path.join(ortak.CIKTI_KLASORU, f"2_adim{self.no}.png"), dpi=90)
+            fig.text(0.5, 0.905, aciklama, ha="center", va="top", fontsize=12, wrap=True)
+        ciz(fig)
         if not self.otomatik:
-            print("(devam etmek için pencerede bir tuşa bas ya da tıkla)")
-            self.plt.pause(0.05)
-            while self.plt.fignum_exists(self.fig.number):
-                if self.fig.waitforbuttonpress(timeout=-1) is not None:
-                    break
+            fig.text(0.5, 0.012, "Devam: bir tuşa bas ya da tıkla   ·   Tam ekran: f", ha="center",
+                     va="bottom", fontsize=10, color="gray")
+        os.makedirs(ortak.CIKTI_KLASORU, exist_ok=True)
+        fig.savefig(os.path.join(ortak.CIKTI_KLASORU, f"2_adim{self.no}.png"), dpi=90)
+        if self.otomatik:
+            plt.close(fig)
+            return
+
+        def kapat(ev):
+            if getattr(ev, "key", None) in ("f", "ctrl+f", "cmd+f"):
+                return                       # tam ekran tuşu: pencereyi kapatma
+            plt.close(fig)
+        fig.canvas.mpl_connect("key_press_event", kapat)
+        fig.canvas.mpl_connect("button_press_event", kapat)
+        try:                                  # pencereyi öne getir (TkAgg/Qt'de; macOS kendisi öne getirir)
+            pencere = fig.canvas.manager.window
+            if hasattr(pencere, "raise_"):
+                pencere.raise_()
+            elif hasattr(pencere, "lift"):
+                pencere.lift()
+                pencere.attributes("-topmost", True)
+                pencere.after(300, lambda: pencere.attributes("-topmost", False))
+        except Exception:
+            pass
+        plt.show()                            # pencere kapanana kadar bekler
 
     def son(self):
-        if not self.otomatik and self.plt.fignum_exists(self.fig.number):
-            print("Pencereyi kapatınca program biter.")
-            self.plt.ioff()
-            self.plt.show()
+        pass
 
 
 def _goster(ax, img, baslik="", renk="black"):
@@ -211,7 +232,7 @@ def main():
         ax.text(0.5, 0.5, "GİZLİ MESAJ\n\n" + mesaj.decode("utf-8"), ha="center", va="center",
                 fontsize=15, color="green", wrap=True)
     G.adim("Gizli mesaj", ciz6)
-    print(f"\nGİZLİ MESAJ: {mesaj.decode('utf-8')}")
+    print(f"Gizli mesaj: {mesaj.decode('utf-8')}")
 
     cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_yerlestirme.png"), bos_goruntu)
     cv2.imwrite(os.path.join(ortak.CIKTI_KLASORU, "2_unet_kurtarilan.png"), kurtarilan)

@@ -108,7 +108,7 @@ Görüntü: `yapboz_demo/palmiye.png` (kendi fotoğrafım, 768x1024). Mesaj: "Sa
 |---|---|---|---|
 | **1** | `python yapboz_demo/hazirla.py` | Konsolda PSNR, 6 parça `yapboz_demo/parcalar/` içinde | "Mesajı şifreleyip 5 parçaya böldüm, 6. parça bunların XOR'u yani yedeği. Görüntüyü 6 parçaya böldüm ve her parçaya kendi Canny haritasıyla LSB gömdüm. Parola parçanın konumuna bağlı; parçaları karıştırıp 6 kişiye dağıttım." |
 | **2** | `python yapboz_demo/senaryo1_yapboz.py` | 6 karışık parça; tıklayarak yer değiştirme, "Kontrol et" | "Altı kişinin hepsi parçasını gönderdi, yapbozu ben çözüyorum. Yanlış dizilimde AES doğrulaması geçmiyor, mesaj çıkmıyor; doğru dizilimde mesaj görünüyor." |
-| **3** | `python yapboz_demo/senaryo2_unet.py --eksik 4` | 6 adım; her adımda pencerede bir tuşa basılır | aşağıdaki tablo |
+| **3** | `python yapboz_demo/senaryo2_unet.py --eksik 4` | 6 adım; her adım öne gelen ayrı bir pencerede açılır (üstte açıklama, altta görsel), bir tuşa basınca ya da tıklayınca sonraki adım; `f` tam ekran | aşağıdaki tablo |
 
 Senaryo 2 adımları:
 
