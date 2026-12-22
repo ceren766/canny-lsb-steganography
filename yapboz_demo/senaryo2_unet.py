@@ -7,7 +7,7 @@ U-Net'in her adımı pencerede sırayla gösterilir (pencerede bir tuşa bas ya 
   Adım 3  KenarNet (U-Net) kenar devamı tahmini: bir parçanın kenarından komşusunu tahmin eder
   Adım 4  Kenar uyum puanları ve en iyi dizilimler (6 boş yuva x 120 sıra = 720 dizilim)
   Adım 5  Parçalar yerine oturur; dizilim AES-GCM ile doğrulanır
-  Adım 6  DoldurNet (U-Net) eksik parçayı doldurur: maske -> girdi -> çıktı -> birleşim
+  Adım 6  DoldurNet (U-Net) eksik parçanın genel yapısını tahmin eder, doku yamaları 5 parçadan eklenir
   Adım 7  Gizli mesaj (en sonda)
 
   python yapboz_demo/senaryo2_unet.py                # 6 parçayı gösterir, göndermeyeni tıklayarak seçersiniz
@@ -27,6 +27,7 @@ import cv2
 import numpy as np
 import torch
 
+import doku_yama
 import ortak
 import unet_model as U
 
@@ -431,9 +432,14 @@ def main():
     # ---- Adım 6: dolgu --------------------------------------------------------
     doldur = U.yukle(d_yol, U.doldur_modeli)
     t1 = time.perf_counter()
-    dolgu, ara = U.eksigi_doldur(doldur, bos_goruntu, bos, ph, pw, ara=True)   # canlı U-Net çıkarımı
+    kaba, ara = U.eksigi_doldur(doldur, bos_goruntu, bos, ph, pw, ara=True)    # canlı U-Net çıkarımı
     t_dolgu = (time.perf_counter() - t1) * 1000
     d_param = sum(p.numel() for p in doldur.parameters())
+    t1 = time.perf_counter()
+    dolgu, _ = doku_yama.karma_dolgu(bos_goruntu, bos, ph, pw, kaba)               # doku yamaları
+    t_doku = time.perf_counter() - t1
+    yerlesik[bos] = kaba
+    kaba_birlesim = ortak.birlestir(yerlesik)
     yerlesik[bos] = dolgu
     kurtarilan = ortak.birlestir(yerlesik)
     # yalnızca gösterim için: göndericideki gerçek parçayla karşılaştırma (alıcı bunu bilmez)
@@ -443,18 +449,21 @@ def main():
     d_mae = float(np.mean(np.abs(dolgu.astype(np.float32) - gercek)))
 
     def ciz5(fig):
-        _goster(fig.add_subplot(1, 4, 1), (ara["maske"] * 255).astype(np.uint8),
+        _goster(fig.add_subplot(1, 5, 1), (ara["maske"] * 255).astype(np.uint8),
                 f"1) maske (boş hücre: {KONUM_ADI[bos]})")
-        _goster(fig.add_subplot(1, 4, 2), ara["girdi"].astype(np.float32), "2) U-Net girdisi (128x96)")
-        _goster(fig.add_subplot(1, 4, 3), ara["cikti"].astype(np.float32),
-                f"3) U-Net çıktısı (şimdi: {t_dolgu:.0f} ms, {d_param / 1e6:.1f} M parametre)", "blue")
-        _goster(fig.add_subplot(1, 4, 4), kurtarilan, "4) birleşim (kurtarılan görüntü)")
-        fig.text(0.5, 0.09, f"Bu çalıştırma: kullanici_{eksik} dolduruldu.  Doldurulan parça ile göndericideki "
-                            f"gerçek parça (yalnızca gösterim için):  PSNR {d_psnr:.1f} dB,  ortalama mutlak fark "
-                            f"{d_mae:.1f} gri düzey.  Model boyutu ({d_param / 1e6:.1f} M parametre) sabittir; "
-                            "süre makineye bağlıdır.", ha="center", fontsize=10.5, color="#1E3A8A", wrap=True)
-    G.adim("DoldurNet (U-Net) eksik parçayı dolduruyor", ciz5,
-           "Doldurulan bölge görüntüyü görsel olarak tamamlar; gizli veri taşımaz (LSB'ler tahmin edilemez).")
+        _goster(fig.add_subplot(1, 5, 2), ara["girdi"].astype(np.float32), "2) U-Net girdisi (128x96)")
+        _goster(fig.add_subplot(1, 5, 3), ara["cikti"].astype(np.float32),
+                f"3) U-Net çıktısı: genel yapı\n({t_dolgu:.0f} ms, {d_param / 1e6:.1f} M parametre)", "blue")
+        _goster(fig.add_subplot(1, 5, 4), kaba_birlesim, "4) yalnız U-Net ile birleşim\n(bulanık)")
+        _goster(fig.add_subplot(1, 5, 5), kurtarilan,
+                f"5) + doku yamaları (5 parçadan)\n({t_doku:.1f} sn)", "green")
+        fig.text(0.5, 0.09, f"Bu çalıştırma: kullanici_{eksik} dolduruldu. Genel yapıyı U-Net tahmin etti; ince doku, "
+                            "alınan 5 parçadan kopyalanan yamalarla eklendi (image quilting). Gerçek parçayla "
+                            f"karşılaştırma (yalnızca gösterim için): PSNR {d_psnr:.1f} dB, ortalama mutlak fark "
+                            f"{d_mae:.1f} gri düzey.", ha="center", fontsize=10.5, color="#1E3A8A", wrap=True)
+    G.adim("DoldurNet (U-Net) + doku yamaları eksik parçayı dolduruyor", ciz5,
+           "U-Net'in tahmini bulanık kalır; doku yamaları netlik ekler. Doldurulan bölge yalnızca görseldir, "
+           "gizli veri taşımaz (LSB'ler tahmin edilemez).")
 
     # ---- Adım 7: mesaj --------------------------------------------------------
     def ciz6(fig):

@@ -120,7 +120,7 @@ Senaryo 2 adımları:
 | 3 | Kenarın yakın görüntüsü: U-Net'in tahmini, gerçek komşu ve yanlış aday yan yana; hata haritaları, parametre sayısı ve çıkarım süresi | "KenarNet bir U-Net: parçanın kenarına bakıp yanına gelecek görüntüyü tahmin ediyor. Tahmine en yakın kenar gerçek komşu." |
 | 4 | Yatay/dikey uyumsuzluk tabloları, en iyi dizilimler | "Boş yuva için 6, parçalar için 120 sıra: 720 dizilimi puanladım, en uyumlusu en üstte." |
 | 5 | Parçalar yerinde, AES-GCM: GEÇTİ | "Her parçayı bulunduğu konumun parolasıyla okuyorum. Dizilim yanlış olsaydı AES etiketi tutmazdı." |
-| 6 | Maske, U-Net girdisi, çıktısı, birleşim | "DoldurNet ikinci bir U-Net; boş hücreyi dolduruyor. Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
+| 6 | Maske, U-Net girdisi, U-Net çıktısı, yalnız U-Net ile birleşim (bulanık), doku yamalı sonuç | "DoldurNet ikinci bir U-Net; boş hücrenin genel yapısını tahmin ediyor ama tek başına bulanık kalıyor. İnce dokuyu elimdeki 5 parçadan yamalarla ekliyorum (image quilting). Bu görsel kurtarma; gizli veriyi pariteden alıyorum, çünkü LSB'ler tahmin edilemez." |
 | 7 | Gizli mesaj | "Beş parçayla mesaj okundu." |
 
 `--eksik` verilmezse program başta 6 parçayı bir pencerede gösterir; hoca bir parçaya tıklar (ya da 1-6 tuşuna basar), parça "GÖNDERMEDİ" diye işaretlenir ve akış başlar. Böylece hocaya seçtirip her şeyin o anda hesaplandığını gösterebilirsiniz (Adım 3 ve 6'da U-Net'in çıkarım süresi ekrana yazılır). Seçim ekranı `2_adim0_secim.png`, adım görselleri `2_adim1..7.png` olarak `yapboz_demo/cikti/` klasörüne kaydedilir. `--eksik 4` ile seçim ekranı atlanır. Pencere açılmazsa `--otomatik` ile beklemeden çalışır ve yalnızca görselleri kaydeder.
