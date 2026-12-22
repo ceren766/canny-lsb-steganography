@@ -25,7 +25,8 @@ bir alıcıda toplanır.
    parçanın uyumsuzluk puanıdır (dikey komşuluk için parçalar 90° döndürülür).
    5 parça için 6 boş konum x 120 sıralama = 720 dizilim puanlanır.
 4. En iyi dizilimler sırayla AES-GCM ile doğrulanır; ilk geçen kabul edilir.
-5. **DoldurNet (U-Net):** Eksik parçanın yerini görsel olarak doldurur.
+5. **DoldurNet (U-Net) + doku yamaları:** U-Net eksik hücrenin genel yapısını tahmin eder;
+   ince doku, alınan 5 parçadan kopyalanan yamalarla eklenir (image quilting, `doku_yama.py`).
    Not: Doldurulan pikseller gizli veriyi geri getiremez (LSB'ler tahmin edilemez);
    eksik parçanın verisini XOR paritesi sağlar.
 
@@ -45,9 +46,14 @@ küçültüldü) eğitimde **yoktur**; testler onunla yapılır. Ağırlıklar `
 | Dolgu SSIM ort. (6 durum): ilk model (yalnız L1) → yeni model | 0,299 → 0,305 |
 | Dolgu PSNR ort.: ilk model → yeni model | 13,1 dB → 14,4 dB |
 | Karşılaştırma: OpenCV Telea dolgusu | SSIM 0,299, PSNR 13,6 dB |
+| Keskinlik (Sobel gradyanı / gerçek parça): yalnız U-Net → U-Net + doku yamaları | 0,06 → 0,77 |
+| U-Net + doku yamaları: PSNR / SSIM | 13,8 dB / 0,184 |
 
-Dolgu, parçanın genel parlaklık ve yapısını tamamlar ama ince ayrıntıyı getiremez
-(bir parça görüntünün 1/6'sı). Gizli veri dolgudan değil XOR yedeğinden gelir.
+Yalnız U-Net dolgusu genel parlaklığı ve yapıyı tamamlar ama bulanıktır. Daha yüksek
+çözünürlük (256x192), daha uzun eğitim ve çekişmeli (GAN) kayıp denendi; keskinlik en fazla
+0,14'e çıktı. Doku yamaları netliği gerçek parçaya yaklaştırır, ancak ayrıntı tahmin edildiği
+için gerçeğiyle örtüşmez (PSNR/SSIM düşer). Bir parça görüntünün 1/6'sıdır; gerçek içerik geri
+gelmez. Gizli veri dolgudan değil XOR yedeğinden gelir.
 
 ## Mac'te çalıştırma
 
